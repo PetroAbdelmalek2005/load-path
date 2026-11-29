@@ -118,3 +118,5 @@ Approved by Baher 2026-11-29. Values marked TEST DATA are not real code values.
 **Extra M3 checks (Baher review, 2026-11-29).** Uplift from a loaded overhang is its own item, flagged on the member, never netted. Headers and posts get self-weight once. A load entered as 2250 lb at 1'-0" gives 10.0085 kN split 7.466 / 2.542 kN on members 1.2 m apart; 40 psf gives 1.9152 kPa; 150 plf gives 2.1891 kN/m.
 
 **Review items 7 to 9 (Baher, 2026-11-29).** A patch 0–2 m × 0–3.6 m on the Test M floor gets no "outside" warning. Test M with a 0.6 m overhang and a 1.0 kPa patch on the overhang only gives beam −0.09 kN/m (uplift, flagged on the load and the member) and wall C 0.69 kN/m. Joist-point line loads are checked against the line as drawn, with a moment allowance of F × s/2.
+
+**Continuity note (Baher, 2026-11-29).** Spans 2.0 + 3.0 m, 1 kPa, simple joists: the note says the interior support would carry 29.2% more if continuous (3.23 vs 2.50 kN/m). Test M (equal spans): 25.0% (2.50 vs 2.00 kN/m per 1 kPa).

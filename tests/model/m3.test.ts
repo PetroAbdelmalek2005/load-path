@@ -337,7 +337,9 @@ describe('M3-L joist continuity', () => {
   });
   it('simple with an interior support shows the note', () => {
     const { p } = testM();
-    expect(distribute(p, T, DENSITY).surfaces[0]!.warnings).toContain('F1: assumes joists stop at interior supports. If continuous, the interior reaction can be up to 25% higher.');
+    const w = distribute(p, T, DENSITY).surfaces[0]!.warnings;
+    expect(w).toContain('F1: assumes joists stop at interior supports.');
+    expect(w).toContain('F1: if continuous, B1 would carry 25.0% more (2.50 vs 2.00 kN/m per 1 kPa uniform).');
   });
   it('continuous strips handle patches and points with force and moment conserved', () => {
     const { p, floor } = testM();
@@ -468,5 +470,26 @@ describe('Review items 7 to 9', () => {
     expect(r.momentAllowance).toBeUndefined();
     expect(r.check!.momentErr).toBeLessThanOrEqual(1e-4);
     expect(r.check!.ok).toBe(true);
+  });
+});
+
+describe('Continuity note shows the real increase', () => {
+  it('spans 2.0 + 3.0 m, 1 kPa: interior support carries 29.2% more if continuous (3.23 vs 2.50 kN/m)', () => {
+    const p = newProject();
+    const g = p.levels[0]!;
+    const b = addLevel(p, g.id, 'below', 'Basement');
+    addWall(p, b.id, { x: 0, y: 0 }, { x: 0, y: 3600 }, { bearing: true });
+    addWall(p, b.id, { x: 5000, y: 0 }, { x: 5000, y: 3600 }, { bearing: true });
+    const beam = addBeam(p, g.id, { x: 2000, y: 0 }, { x: 2000, y: 3600 }, T);
+    const floor = addSurface(p, g.id, 'floor', rect(0, 0, 5000, 3600), { spanDirection: 0 });
+    const w = distribute(p, T, DENSITY).surfaces[0]!.warnings;
+    expect(w).toContain(`F1: if continuous, ${beam.label} would carry 29.2% more (3.23 vs 2.50 kN/m per 1 kPa uniform).`);
+    // Same numbers from the continuous surface itself
+    floor.joistContinuity = 'continuous';
+    p.loads.push(area({ surfaceId: floor.id, levelId: g.id, pattern: 'L', q1: 1, label: 'unit' }));
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'unit')!;
+    const it = itemsOf(r.items, beam.id)[0]!;
+    // Two-span continuous, w = 1, L1 = 2, L2 = 3: M_B = w(L1³ + L2³)/(8(L1 + L2)) = 0.875; R_B = 2.5 + 0.875/2 + 0.875/3 = 3.2292
+    near(it.w1, 2.5 + 0.875 / 2 + 0.875 / 3, 1e-9);
   });
 });

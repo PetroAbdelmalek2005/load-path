@@ -390,8 +390,10 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     }
     if (blocked && !errors.includes(blocked) && e.role === 'roof') errors.push(blocked);
     const us = [...new Set(segs.map((g) => Math.round(g.u)))];
-    if (us.length >= 3 && (e.joistContinuity ?? 'simple') === 'simple')
-      warnings.push(`${e.label}: assumes joists stop at interior supports. If continuous, the interior reaction can be up to 25% higher.`);
+    if (us.length >= 3 && (e.joistContinuity ?? 'simple') === 'simple' && !blocked) {
+      warnings.push(`${e.label}: assumes joists stop at interior supports.`);
+      for (const c of continuityIncrease(e, f, segs)) warnings.push(`${e.label}: if continuous, ${c.label} would carry ${c.pct.toFixed(1)}% more (${c.cont.toFixed(2)} vs ${c.simple.toFixed(2)} kN/m per 1 kPa uniform).`);
+    }
     const info: SurfaceInfo = {
       surfaceId: e.id,
       label: e.label,
@@ -528,6 +530,43 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     if (!r.warnings.includes(msg)) r.warnings.push(msg);
   }
   return { loads: results, surfaces: [...surfaces.values()].map((x) => x.info), byMember, memberWarnings, generated: gens };
+}
+
+/**
+ * Compare simple and continuous joists under 1 kPa uniform over the whole surface.
+ * Returns each support that would carry more if the joists were continuous (average kN/m over its loaded length).
+ */
+function continuityIncrease(s: Surface, f: Frame, segs: Seg[]): { label: string; simple: number; cont: number; pct: number }[] {
+  const poly = s.polygon.map((q) => toUV(f, q));
+  const unit: AreaLoad = { id: 'unit', levelId: s.levelId, pattern: 'D', label: 'unit', status: 'assumed', notes: '', source: { kind: 'code' }, reviewedBasis: null, shape: 'area', surfaceId: s.id, polygon: null, q1: 1, q2: null, varyDirection: null };
+  const run = (cont: boolean) => {
+    const res: LoadResult = { loadId: 'unit', label: 'unit', pattern: 'D', generated: true, blocked: null, items: [], applied: { F: 0, Mx: 0, My: 0 }, distributed: { F: 0, Mx: 0, My: 0 }, check: null, warnings: [], needsReview: false, unverified: [] };
+    const info: SurfaceInfo = { surfaceId: s.id, label: s.label, supports: [], warnings: [], errors: [] };
+    distributeArea(unit, { ...s, joistContinuity: cont ? 'continuous' : 'simple' }, f, segs, poly, res, info, new Set([s.id]));
+    const per = new Map<string, { F: number; L: number }>();
+    for (const it of res.items) {
+      if (it.shape !== 'line' || it.uplift) continue;
+      const v = per.get(it.memberId) ?? { F: 0, L: 0 };
+      v.F += ((it.w1 + it.w2) / 2) * (it.x2 - it.x1);
+      v.L += it.x2 - it.x1;
+      per.set(it.memberId, v);
+    }
+    return per;
+  };
+  try {
+    const a = run(false);
+    const b = run(true);
+    const out: { label: string; simple: number; cont: number; pct: number }[] = [];
+    for (const [id, sv] of a) {
+      const cv = b.get(id);
+      if (!cv || sv.F <= 0) continue;
+      const pct = (cv.F / sv.F - 1) * 100;
+      if (pct > 0.5) out.push({ label: segs.find((g) => g.member.id === id)!.member.label, simple: sv.F / sv.L, cont: cv.F / cv.L, pct });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 type SurfMap = Map<string, { s: Surface; f: Frame; segs: Seg[]; info: SurfaceInfo; blocked: string | null }>;
