@@ -41,6 +41,12 @@ export interface DistributeOptions {
   framing?: 'as-set' | 'simple';
   /** Generated self-weight. Default on. */
   selfWeight?: { beams?: boolean; posts?: boolean };
+  /**
+   * M4: keep the parts of a strip that press down on a support apart from the parts that lift it (an overhang beyond
+   * the next support). Each becomes its own item, so dead load that causes uplift can be factored on its own.
+   * Off by default (M3 behaviour: one net item per support).
+   */
+  splitSign?: boolean;
 }
 
 export interface Totals {
@@ -292,6 +298,20 @@ function contPoint(us: number[], u: number, P: number, out: number[]): number {
   return 0;
 }
 
+/** Strip line load, cut at the supports; each piece's reaction goes to pos or neg by its sign. Totals are unchanged. */
+function lineSplit(fn: LineFn, us: number[], ua: number, ub: number, qa: number, qb: number, pos: number[], neg: number[]): number {
+  if (ub - ua < 1e-9) return 0;
+  const q = (u: number) => qa + ((qb - qa) * (u - ua)) / (ub - ua);
+  const cuts = [ua, ...us.filter((x) => x > ua + 1e-9 && x < ub - 1e-9), ub];
+  let lost = 0;
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    const tmp = us.map(() => 0);
+    lost += fn(us, cuts[k]!, cuts[k + 1]!, q(cuts[k]!), q(cuts[k + 1]!), tmp);
+    tmp.forEach((v, i) => ((v >= 0 ? pos : neg)[i]! += v));
+  }
+  return lost;
+}
+
 const strip = (s: Surface): { line: LineFn; point: PointFn } => (s.joistContinuity === 'continuous' ? { line: contLine, point: contPoint } : { line: leverLine, point: leverPoint });
 
 /** The same surface map with one surface's joists set to simple or continuous. */
@@ -303,22 +323,32 @@ function withFraming(surfaces: SurfMap, id: string, framing: 'simple' | 'continu
 }
 
 /**
- * Envelope of simple and continuous framing (M4, Baher 2026-11-29). Per member: the downward items of whichever
- * framing gives the larger downward total, and the uplift items of whichever gives the larger uplift. Conservative:
- * the sum can exceed the applied load.
+ * Envelope of simple and continuous framing (M4, Baher 2026-11-29). Live and snow, per member: the downward items
+ * of whichever framing gives the larger downward total, and the uplift items of whichever gives the larger uplift.
+ * Dead load (never patterned), per member: all items of the framing with the larger net downward load.
+ * Conservative for gravity: the sum can exceed the applied load.
  */
 export function envelopeItems(simple: DistItem[], cont: DistItem[]): DistItem[] {
   const force = (it: DistItem) => (it.shape === 'point' ? it.P : it.shape === 'line' ? (((it.w1 + it.w2) / 2) * (it.x2 - it.x1)) / 1000 : 0);
   const ids = [...new Set([...simple, ...cont].map((i) => i.memberId))];
   const out: DistItem[] = [];
+  const pick = (a: DistItem[], b: DistItem[], fa: number, fb: number) => {
+    if (fb > fa * (1 + 1e-9) + 1e-12) out.push(...b.map((i) => ({ ...i, framing: 'continuous' as const })));
+    else out.push(...a.map((i) => ({ ...i, framing: 'simple' as const })));
+  };
   for (const id of ids) {
+    const a = simple.filter((i) => i.memberId === id && !i.view);
+    const b = cont.filter((i) => i.memberId === id && !i.view);
+    const net = (xs: DistItem[]) => xs.reduce((t, i) => t + force(i), 0);
+    if ((a[0] ?? b[0])?.pattern === 'D') {
+      // Dead load is never patterned: one framing for the member, the one with the larger net downward load.
+      pick(a, b, net(a), net(b));
+      continue;
+    }
     for (const up of [false, true]) {
-      const a = simple.filter((i) => i.memberId === id && i.uplift === up && !i.view);
-      const b = cont.filter((i) => i.memberId === id && i.uplift === up && !i.view);
-      const fa = Math.abs(a.reduce((t, i) => t + force(i), 0));
-      const fb = Math.abs(b.reduce((t, i) => t + force(i), 0));
-      if (fb > fa * (1 + 1e-9)) out.push(...b.map((i) => ({ ...i, framing: 'continuous' as const })));
-      else out.push(...a.map((i) => ({ ...i, framing: 'simple' as const })));
+      const au = a.filter((i) => i.uplift === up);
+      const bu = b.filter((i) => i.uplift === up);
+      pick(au, bu, Math.abs(net(au)), Math.abs(net(bu)));
     }
   }
   return out;
@@ -410,6 +440,7 @@ export function loadBasis(p: Project, l: Load): string {
 
 export function distribute(p: Project, tables: SectionTable, density: number, opts: DistributeOptions = {}): Distribution {
   const forceSimple = opts.framing === 'simple';
+  const split = opts.splitSign === true;
   const gens = generatedLoads(p);
   const members = new Map<string, { a: Pt; b: Pt }>();
   for (const e of p.elements) if (e.kind === 'wall' || e.kind === 'beam' || e.kind === 'rafter') members.set(e.id, e);
@@ -485,12 +516,12 @@ export function distribute(p: Project, tables: SectionTable, density: number, op
     try {
       if (S && mode === 'envelope') {
         // Simple items first (they carry the totals check), then continuous; the envelope replaces the items after the check.
-        distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned);
+        distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned, split);
         const c: LoadResult = { ...res, items: [], warnings: [] };
-        distributeOne(p, load, withFraming(surfaces, sid!, 'continuous'), c, surfaceWarned);
+        distributeOne(p, load, withFraming(surfaces, sid!, 'continuous'), c, surfaceWarned, split);
         envelopeCont = c.items;
-      } else if (S && mode === 'simple' && S.s.joistContinuity !== 'simple') distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned);
-      else distributeOne(p, load, surfaces, res, surfaceWarned);
+      } else if (S && mode === 'simple' && S.s.joistContinuity !== 'simple') distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned, split);
+      else distributeOne(p, load, surfaces, res, surfaceWarned, split);
     } catch (err) {
       res.blocked = (err as Error).message;
     }
@@ -687,7 +718,7 @@ function supportsAt(segs: Seg[], v: number): Seg[] {
   return at.filter((g, i) => i === 0 || Math.abs(g.u - at[i - 1]!.u) > 1);
 }
 
-function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResult, warned: Set<string>) {
+function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResult, warned: Set<string>, split = false) {
   // ---- Loads directly on a member ----
   const memberId = load.shape === 'area' ? null : load.memberId;
   if (memberId) {
@@ -728,7 +759,7 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
   const poly = s.polygon.map((q) => toUV(f, q));
 
   if (load.shape === 'area') {
-    distributeArea(load, s, f, segs, poly, res, info, warned);
+    distributeArea(load, s, f, segs, poly, res, info, warned, split);
     return;
   }
   if (load.shape === 'point') {
@@ -744,10 +775,10 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
     res.warnings.push(`${load.label}: split to the neighbouring members by the lever rule (assumed).`);
     return;
   }
-  if (load.shape === 'line') distributeSurfaceLine(load, s, f, segs, res);
+  if (load.shape === 'line') distributeSurfaceLine(load, s, f, segs, res, split);
 }
 
-function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly: Pt[], res: LoadResult, info: SurfaceInfo, warned: Set<string>) {
+function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly: Pt[], res: LoadResult, info: SurfaceInfo, warned: Set<string>, split = false) {
   if (load.q1 === null) throw new Error(`${load.label}: enter q1.`);
   const region = load.polygon ? load.polygon.map((q) => toUV(f, q)) : poly;
   if (load.polygon && load.polygon.length < 3) throw new Error(`${load.label}: a patch needs at least three corners.`);
@@ -789,14 +820,19 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
   const wAt = (v: number) => {
     const sup = supportsAt(segs, v);
     const R = sup.map(() => 0);
+    const Rn = sup.map(() => 0);
     const intervals = intersect(scan(poly, v), scan(region, v));
     let lost = 0;
     for (const [ua, ub] of intervals) {
       const qa = qPlan(fromUV(f, ua, v));
       const qb = qPlan(fromUV(f, ub, v));
-      lost += strip(s).line(sup.map((g) => g.u), ua, ub, qa, qb, R) / 1000; // kN/m
+      const us = sup.map((g) => g.u);
+      lost += (split ? lineSplit(strip(s).line, us, ua, ub, qa, qb, R, Rn) : strip(s).line(us, ua, ub, qa, qb, R)) / 1000; // kN/m
     }
-    for (let i = 0; i < R.length; i++) R[i] = R[i]! / 1000; // kN/m on each support
+    for (let i = 0; i < R.length; i++) {
+      R[i] = R[i]! / 1000; // kN/m on each support
+      Rn[i] = Rn[i]! / 1000;
+    }
     // Edge beyond the outermost supports
     const surf = scan(poly, v);
     if (sup.length && surf.length) {
@@ -805,7 +841,7 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
       if (surf[0]![0] < first.u - EDGE_TOL) edgeNotes.push({ side: 'start', v, over: first.u - surf[0]![0], next: first.member.label });
       if (surf[surf.length - 1]![1] > last.u + EDGE_TOL) edgeNotes.push({ side: 'end', v, over: surf[surf.length - 1]![1] - last.u, next: last.member.label });
     }
-    return { sup, R, lost, single: sup.length === 1 && intervals.length > 0 };
+    return { sup, R, Rn, lost, single: sup.length === 1 && intervals.length > 0 };
   };
   let single = false;
   for (let k = 0; k + 1 < breaks.length; k++) {
@@ -824,6 +860,11 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
         const iB = B.sup.indexOf(g);
         pushLine(res, load, g, f, c0, c1, A.R[i]!, iB >= 0 ? B.R[iB]! : A.R[i]!, 'strip-statics', s.id);
       });
+      if (split)
+        A.sup.forEach((g, i) => {
+          const iB = B.sup.indexOf(g);
+          pushLine(res, load, g, f, c0, c1, A.Rn[i]!, iB >= 0 ? B.Rn[iB]! : A.Rn[i]!, 'strip-statics', s.id);
+        });
     }
   }
   if (missing > 0) res.warnings.push(`${load.label}: part of the load has no support under it (${(missing / 1000).toFixed(2)} kN). Possible cantilever or missing support.`);
@@ -840,7 +881,7 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
   }
 }
 
-function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[], res: LoadResult) {
+function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[], res: LoadResult, split = false) {
   if (!load.a || !load.b || load.w1 === null || load.w2 === null) throw new Error(`${load.label}: enter both ends and w1, w2.`);
   const A = toUV(f, load.a);
   const B = toUV(f, load.b);
@@ -915,9 +956,12 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
       const at = supportsAt(segs, vk);
       if (at.length === 0) throw new Error(`${load.label}: no support under the joist line at ${(vk / 1000).toFixed(3)} m.`);
       const R = at.map(() => 0);
+      const Rn = at.map(() => 0);
       // w in kN/m along u (mm): ∫w du / 1000 = kN
-      strip(s).line(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, R);
+      if (split) lineSplit(strip(s).line, at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, R, Rn);
+      else strip(s).line(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, R);
       at.forEach((g, i) => pushPoint(res, load, g, f, vk, R[i]! / 1000, 'parallel-line', s.id));
+      if (split) at.forEach((g, i) => pushPoint(res, load, g, f, vk, Rn[i]! / 1000, 'parallel-line', s.id));
     }
     // Checked against the line as drawn. Spread joists are symmetric about the line, so the resultant does not move.
     if (n > 1) res.warnings.push(`${load.label}: spread over ${n} joists at ${s.joistSpacing} mm, centred on the line. Checked against the line as drawn.`);
