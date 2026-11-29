@@ -496,7 +496,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
     const ratio = b.f / Qr;
     return {
       id: `bearing-${s.id}`,
-      label: `Bearing at ${s.id} (x = ${s.x} m)`,
+      label: `Bearing at ${s.id} (x = ${r3(s.x)} m)`,
       clause: cv.phiBearing.ref,
       status: ratio <= 1 + 1e-9 ? ('pass' as const) : ('fail' as const),
       ratio,

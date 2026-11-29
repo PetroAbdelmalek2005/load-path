@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
-import { CameraControls, Line } from '@react-three/drei';
+import { CameraControls, Edges, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { tables, useDistribution, useModel, useUI } from '../state';
 import { pointInPolygon } from '../../model/geometry';
 import type { Load, Pattern } from '../../model/types';
 import { beamTop, lengthOf, levelOf, postGeometry, sortedLevels, wallBase } from '../../model/geometry';
 import type { Element, Opening, Project, Pt, Wall } from '../../model/types';
+import type { Footing } from '../../model/loadPath';
+
+/** Analyze workspace overlay: utilisation colours, the highlighted load path, UNVERIFIED outlines and footings. */
+export interface AnalysisOverlay {
+  colors: Record<string, string>;
+  lit: Set<string> | null;
+  unverified: Set<string>;
+  footings: Footing[];
+  onPick: (id: string) => void;
+}
 
 // Plan (x east, y north, mm) → three.js (x, y up, z south), metres.
 const P = (p: Pt, elev: number) => new THREE.Vector3(p.x / 1000, elev / 1000, -p.y / 1000);
@@ -84,7 +94,7 @@ function buildBoxes(p: Project, hidden: string[]): { boxes: Box[]; surfaces: { i
   return { boxes, surfaces };
 }
 
-function Scene({ onSelect, showLoads }: { onSelect: (id: string | null) => void; showLoads: boolean }) {
+function Scene({ onSelect, showLoads, overlay }: { onSelect: (id: string | null) => void; showLoads: boolean; overlay?: AnalysisOverlay }) {
   const project = useModel((s) => s.project);
   const { hiddenLevels, selectedId } = useUI();
   const controls = useRef<CameraControls>(null);
@@ -150,7 +160,16 @@ function Scene({ onSelect, showLoads }: { onSelect: (id: string | null) => void;
   useEffect(() => {
     (window as unknown as { __spanwiseReached?: string[] }).__spanwiseReached = reached ? [...reached] : [];
   }, [reached]);
-  const fade = selectedId !== null || reached !== null;
+  const lit = overlay?.lit ?? null;
+  const fade = overlay ? lit !== null : selectedId !== null || reached !== null;
+  const footBoxes = useMemo(() => (overlay?.footings ?? []).map((f) => {
+    const z = f.elevation;
+    if (f.kind === 'pad' && f.at) return { id: f.id, center: P(f.at, z - 150), size: [0.6, 0.3, 0.6] as [number, number, number], rotY: 0 };
+    const a = f.a!;
+    const b = f.b!;
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    return { id: f.id, center: P({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, z - 150), size: [L / 1000 + 0.4, 0.3, 0.5] as [number, number, number], rotY: Math.atan2(b.y - a.y, b.x - a.x) };
+  }), [overlay?.footings]);
   const levels = sortedLevels(project).filter((l) => !hiddenLevels.includes(l.id));
   return (
     <>
@@ -159,8 +178,18 @@ function Scene({ onSelect, showLoads }: { onSelect: (id: string | null) => void;
       <directionalLight position={[-10, 8, -6]} intensity={0.4} />
       <CameraControls ref={controls} makeDefault />
       <gridHelper args={[60, 60, '#888888', '#cccccc']} position={[bbox.getCenter(new THREE.Vector3()).x, Math.min(sortedLevels(project)[0]!.elevation / 1000, bbox.min.y) - 0.01, bbox.getCenter(new THREE.Vector3()).z]} />
+      {footBoxes.map((f) => {
+        const on = lit?.has(f.id) ?? false;
+        return (
+          <mesh key={f.id} position={f.center} rotation={new THREE.Euler(0, f.rotY, 0, 'YXZ')} userData={{ id: f.id }} onClick={(e) => { e.stopPropagation(); overlay?.onPick(f.id); }}>
+            <boxGeometry args={f.size} />
+            <meshStandardMaterial color={on ? '#f0a020' : '#9aa0a6'} transparent opacity={fade && !on ? 0.15 : 1} />
+          </mesh>
+        );
+      })}
       {boxes.map((b, i) => {
-        const on = b.id === selectedId || (reached?.has(b.id) ?? false);
+        const on = overlay ? (lit?.has(b.id) ?? false) || b.id === selectedId : b.id === selectedId || (reached?.has(b.id) ?? false);
+        const col = overlay ? (overlay.colors[b.id] ?? (b.kind === 'surface' ? b.color : '#c4c7cc')) : b.color;
         return (
           <mesh
             key={`${b.id}-${i}`}
@@ -168,13 +197,15 @@ function Scene({ onSelect, showLoads }: { onSelect: (id: string | null) => void;
             rotation={new THREE.Euler(0, b.rotY, b.rotZ ?? 0, 'YXZ')}
             onClick={(e) => {
               e.stopPropagation();
-              onSelect(b.id);
+              if (overlay) overlay.onPick(b.id);
+              else onSelect(b.id);
             }}
             raycast={showLoads && b.kind === 'wall' ? () => null : undefined}
             userData={{ id: b.id }}
           >
             <boxGeometry args={b.size} />
-            <meshStandardMaterial color={on ? '#f0a020' : b.color} transparent opacity={fade && !on ? 0.15 : showLoads && b.kind === 'wall' ? 0.3 : 1} depthWrite={(!fade || on) && !(showLoads && b.kind === 'wall')} />
+            <meshStandardMaterial color={overlay ? (on && lit ? col : on ? '#f0a020' : col) : on ? '#f0a020' : b.color} emissive={overlay && on && lit ? '#f0a020' : '#000000'} emissiveIntensity={overlay && on && lit ? 0.45 : 0} transparent opacity={fade && !on ? 0.15 : showLoads && b.kind === 'wall' ? 0.3 : 1} depthWrite={(!fade || on) && !(showLoads && b.kind === 'wall')} />
+            {overlay?.unverified.has(b.id) && <Edges color="#c77700" />}
           </mesh>
         );
       })}
@@ -327,14 +358,14 @@ function LoadArrows({ project, hidden, show, selected, generated, onPick }: { pr
   );
 }
 
-export function Viewer3D({ showLoads = false }: { showLoads?: boolean } = {}) {
+export function Viewer3D({ showLoads = false, overlay }: { showLoads?: boolean; overlay?: AnalysisOverlay } = {}) {
   const set = useUI((s) => s.set);
   const bg = (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--plan-bg').trim()) || '#eef1f5';
   return (
     <div className="viewer3d" data-testid="viewer3d">
       <Canvas camera={{ position: [12, 10, 12], fov: 45, near: 0.05, far: 500 }} onPointerMissed={() => set({ selectedId: null, selectedLoadId: null })} gl={{ preserveDrawingBuffer: true }}>
         <color attach="background" args={[bg]} />
-        <Scene onSelect={(id) => set({ selectedId: id, selectedLoadId: null })} showLoads={showLoads} />
+        <Scene onSelect={(id) => set({ selectedId: id, selectedLoadId: null })} showLoads={showLoads} overlay={overlay} />
       </Canvas>
       <div className="viewer-hint small muted">Drag to orbit, right-drag to pan, scroll to zoom. Click a member to zoom to it; click empty space to see everything.</div>
     </div>

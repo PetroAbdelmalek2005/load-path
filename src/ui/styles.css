@@ -219,3 +219,10 @@ ul.items, ol.history { margin: 0; padding-left: 18px; max-height: 220px; overflo
 .loadlist li { padding: 5px 0; border-bottom: 1px solid var(--line); }
 .loadlist li.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .pat { font-size: 12px; }
+
+/* Analyze workspace (M4) */
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.tbl tr.sel td { background: rgba(240, 160, 32, 0.15); }
+.tbl caption { caption-side: bottom; text-align: left; padding-top: 4px; }
+.analyze .viewer3d { height: 520px; }
