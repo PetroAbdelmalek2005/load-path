@@ -6,6 +6,9 @@ import { sectionTables } from '../../src/model/codeValues';
 import { slopeToHorizontal, snowFromFactors, type InputValue } from '../../src/engine/snow';
 import { applyTemplate } from '../../src/model/templates';
 import { applyGable } from '../../src/model/roof';
+import { parseLength, parseQty } from '../../src/model/units';
+import { exampleHouse } from '../../src/model/sample';
+import { postGeometry } from '../../src/model/geometry';
 import type { AreaLoad, Load, PointLoadM, Project, Pt, Surface, Wall } from '../../src/model/types';
 
 const T = sectionTables();
@@ -258,7 +261,7 @@ describe('M3-K no member gets self-weight twice', () => {
     expect([...per.values()].every((n) => n === 1)).toBe(true);
     expect(per.has(beamId)).toBe(true);
     const kinds = [...per.keys()].map((id) => p.elements.find((e) => e.id === id)!.kind);
-    expect(kinds.every((k) => k === 'beam')).toBe(true);
+    expect(kinds.every((k) => k === 'beam' || k === 'post')).toBe(true);
     // 3-ply 2x10 at 5.0 kN/m³ = 0.134 kN/m
     near(sw.find((i) => i.memberId === beamId)!.w1, 0.13395, 1e-9);
   });
@@ -317,5 +320,153 @@ describe('Answer 6, 8, 9 safeguards', () => {
     const typical = D.items.filter((i) => i.method === 'typical-rafter');
     near(typical[0]!.w1, qh * 0.61, 1e-9);
     expect(D.check!.ok).toBe(true);
+  });
+});
+
+describe('M3-L joist continuity', () => {
+  it('Test M floor set to continuous: beam D 1.25 kN/m, walls D 0.375 kN/m', () => {
+    const { p, floor, wallA, wallC, beamId } = testM();
+    floor.joistContinuity = 'continuous';
+    const d = distribute(p, T, DENSITY);
+    const all = d.loads.flatMap((r) => r.items);
+    near(itemsOf(all, beamId, 'D')[0]!.w1, 1.25, 1e-9);
+    near(itemsOf(all, wallA.id, 'D')[0]!.w1, 0.375, 1e-9);
+    near(itemsOf(all, wallC.id, 'D')[0]!.w1, 0.375, 1e-9);
+    for (const r of d.loads) if (r.check) expect(r.check.ok, r.label).toBe(true);
+    expect(d.surfaces[0]!.warnings.join(' ')).not.toMatch(/assumes joists stop/);
+  });
+  it('simple with an interior support shows the note', () => {
+    const { p } = testM();
+    expect(distribute(p, T, DENSITY).surfaces[0]!.warnings).toContain('F1: assumes joists stop at interior supports. If continuous, the interior reaction can be up to 25% higher.');
+  });
+  it('continuous strips handle patches and points with force and moment conserved', () => {
+    const { p, floor } = testM();
+    floor.joistContinuity = 'continuous';
+    p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', polygon: rect(500, 1000, 2000, 2000), q1: 1.0, label: 'patch' }));
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'patch')!;
+    expect(r.check!.ok).toBe(true);
+    near(r.distributed.F, 4.0, 1e-9);
+  });
+});
+
+describe('Uplift is its own load, never netted', () => {
+  it('a point load on an overhang gives uplift on the next support, flagged on the member', () => {
+    const { p, floor, beamId, wallC } = testM();
+    // Extend the floor 1.0 m past wall C (x = 4.0 m) and load the overhang.
+    floor.polygon = rect(0, 0, 5000, 3600);
+    p.loads.push({ id: newId('load'), levelId: floor.levelId, pattern: 'L', label: 'tip', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'point', memberId: null, surfaceId: floor.id, at: { x: 4500, y: 1800 }, x: 0, P: 10 });
+    const d = distribute(p, T, DENSITY);
+    const tip = d.loads.find((x) => x.label === 'tip')!;
+    // End span B–C (2–4 m), load 0.5 m past C: C = 10 × 2.5/2 = 12.5, B = −2.5 (uplift)
+    near(itemsOf(tip.items, wallC.id)[0]!.P, 12.5);
+    const up = itemsOf(tip.items, beamId)[0]!;
+    near(up.P, -2.5);
+    expect(up.uplift).toBe(true);
+    // Gravity from the floor dead load on the same beam stays a separate positive item.
+    const grav = itemsOf(d.loads.flatMap((r) => r.items), beamId, 'D');
+    expect(grav.every((i) => !i.uplift && i.w1 > 0)).toBe(true);
+    expect(d.memberWarnings.get(beamId)!.join(' ')).toMatch(/uplift.*not netted/);
+    expect(d.surfaces[0]!.warnings.join(' ')).toMatch(/possible cantilever or missing support/i);
+  });
+});
+
+describe('Self-weight on beams, headers and posts', () => {
+  it('example house: B1, header H1 and both posts get self-weight once; walls and rafters none', () => {
+    const p = exampleHouse(T);
+    const d = distribute(p, T, DENSITY);
+    const sw = d.loads.flatMap((r) => r.items).filter((i) => i.method === 'self-weight');
+    const label = (id: string) => p.elements.find((e) => e.id === id)!.label;
+    expect(sw.map((i) => label(i.memberId)).sort()).toEqual(['B1', 'H1', 'P1', 'P2']);
+    const post = p.elements.find((e) => e.kind === 'post' && e.label === 'P1')!;
+    const L = postGeometry(p, post as never, T).length; // 2440 mm
+    near(sw.find((i) => label(i.memberId) === 'P1')!.P, 0.114 * 0.14 * (L / 1000) * 5.0, 1e-9);
+    near(sw.find((i) => label(i.memberId) === 'H1')!.w1, 0.076 * 0.235 * 5.0, 1e-9);
+  });
+});
+
+describe('Units: loads entered in ft-in and lb give the right kN on members', () => {
+  it('2250 lb at 1\'-0" from member A (members 1.2 m apart)', () => {
+    const p = newProject();
+    const g = p.levels[0]!;
+    const b = addLevel(p, g.id, 'below');
+    const A = addWall(p, b.id, { x: 0, y: 0 }, { x: 0, y: 2000 }, { bearing: true });
+    const B = addWall(p, b.id, { x: 1200, y: 0 }, { x: 1200, y: 2000 }, { bearing: true });
+    const s = addSurface(p, g.id, 'floor', rect(0, 0, 1200, 2000), { spanDirection: 0 });
+    const P = parseQty('2250 lb', 'force');
+    const x = parseLength(`1'-0"`, 'mm');
+    if (!P.ok || !x.ok) throw new Error('parse');
+    near(P.mm, 10.00849863, 1e-8); // kN
+    near(x.mm, 304.8, 1e-12);
+    p.loads.push({ id: newId('load'), levelId: g.id, pattern: 'L', label: 'imperial', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'point', memberId: null, surfaceId: s.id, at: { x: x.mm, y: 1000 }, x: 0, P: P.mm });
+    const r = distribute(p, T, DENSITY).loads.find((q) => q.label === 'imperial')!;
+    near(itemsOf(r.items, A.id)[0]!.P, (P.mm * (1200 - 304.8)) / 1200, 1e-12);
+    near(itemsOf(r.items, B.id)[0]!.P, (P.mm * 304.8) / 1200, 1e-12);
+  });
+  it('40 psf over the Test M floor puts 3.830 kN/m on the beam; 150 plf on a member = 2.1891 kN/m', () => {
+    const { p, floor, beamId } = testM();
+    const q = parseQty('40 psf', 'pressure');
+    const w = parseQty('150 plf', 'line');
+    const M = parseQty('1000 lb-ft', 'moment');
+    if (!q.ok || !w.ok || !M.ok) throw new Error('parse');
+    near(q.mm, 1.915210, 1e-6);
+    near(w.mm, 2.1890854, 1e-6);
+    near(M.mm, 1.355818, 1e-6);
+    p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', q1: q.mm, label: 'psf' }));
+    p.loads.push({ id: newId('load'), levelId: floor.levelId, pattern: 'D', label: 'plf', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'line', memberId: beamId, surfaceId: null, a: null, b: null, x1: 0, x2: 3600, w1: w.mm, w2: w.mm, parallel: null, across: 'joist-points' });
+    const d = distribute(p, T, DENSITY);
+    near(itemsOf(d.loads.find((r) => r.label === 'psf')!.items, beamId)[0]!.w1, q.mm * 2, 1e-12);
+    near(itemsOf(d.loads.find((r) => r.label === "plf")!.items, beamId)[0]!.w1, 2.1890854, 1e-6);
+    expect(parseQty('3 bananas', 'force').ok).toBe(false);
+  });
+});
+
+describe('Review items 7 to 9', () => {
+  it('7: a patch with corners on the surface edge gets no "outside" warning', () => {
+    const { p, floor } = testM();
+    p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', polygon: rect(0, 0, 2000, 3600), q1: 1.0, label: 'edge patch' }));
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'edge patch')!;
+    expect(r.warnings.join(' ')).not.toMatch(/outside/);
+    expect(r.check!.ok).toBe(true);
+    near(r.distributed.F, 7.2, 1e-9);
+  });
+  it('7: a patch that really sticks out still gets the warning', () => {
+    const { p, floor } = testM();
+    p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', polygon: rect(3000, 3000, 2000, 2000), q1: 1.0, label: 'out patch' }));
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'out patch')!;
+    expect(r.warnings.join(' ')).toMatch(/outside/);
+  });
+  it('8: Test M with a 0.6 m overhang, patch on the overhang only: beam −0.09 kN/m, flagged on load and member', () => {
+    const { p, floor, beamId, wallC } = testM();
+    floor.polygon = rect(0, 0, 4600, 3600);
+    p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', polygon: rect(4000, 0, 600, 3600), q1: 1.0, label: 'overhang' }));
+    const d = distribute(p, T, DENSITY);
+    const r = d.loads.find((x) => x.label === 'overhang')!;
+    const up = itemsOf(r.items, beamId)[0]!;
+    near(up.w1, -0.09, 1e-9);
+    expect(up.uplift).toBe(true);
+    near(itemsOf(r.items, wallC.id)[0]!.w1, 0.69, 1e-9);
+    expect(r.warnings.join(' ')).toMatch(/uplift/);
+    expect(d.memberWarnings.get(beamId)!.join(' ')).toMatch(/uplift.*overhang/);
+    expect(r.check!.ok).toBe(true);
+  });
+  it('9: joist-point lines are checked against the line as drawn, moment within F × s/2', () => {
+    const { p, floor } = testM();
+    floor.joistSpacing = 406;
+    p.loads.push({ id: newId('load'), levelId: floor.levelId, pattern: 'D', label: 'across', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'line', memberId: null, surfaceId: floor.id, a: { x: 1000, y: 300 }, b: { x: 1000, y: 3100 }, x1: 0, x2: 0, w1: 1.5, w2: 1.5, parallel: null, across: 'joist-points' });
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'across')!;
+    near(r.applied.F, 1.5 * 2.8, 1e-12); // the line as drawn
+    near(r.distributed.F, 1.5 * 2.8, 1e-9);
+    expect(r.momentAllowance).toBeCloseTo((1.5 * 2.8 * 0.406) / 2, 12);
+    expect(r.check!.ok).toBe(true);
+    expect(r.check!.allowance).toMatch(/F × s\/2/);
+  });
+  it('9: spread lines are checked strictly against the line as drawn', () => {
+    const { p, floor } = testM();
+    floor.joistSpacing = 406;
+    p.loads.push({ id: newId('load'), levelId: floor.levelId, pattern: 'D', label: 'spread', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'line', memberId: null, surfaceId: floor.id, a: { x: 300, y: 1800 }, b: { x: 3700, y: 1800 }, x1: 0, x2: 0, w1: 2, w2: 2, parallel: { option: 'spread', n: 3 }, across: 'joist-points' });
+    const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'spread')!;
+    expect(r.momentAllowance).toBeUndefined();
+    expect(r.check!.momentErr).toBeLessThanOrEqual(1e-4);
+    expect(r.check!.ok).toBe(true);
   });
 });

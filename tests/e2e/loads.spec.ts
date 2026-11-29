@@ -78,3 +78,15 @@ test('template with blank weights creates nothing; the member panel lists loads 
   await expect(ml).toContainText('tributary strip (lever rule)');
   await expect(ml).toContainText('self-weight (generated)');
 });
+
+test('a point load typed in lb shows its kN value before it is accepted', async ({ page }) => {
+  await exampleOnLoads(page);
+  await page.getByTestId('ltool-point').click();
+  const box = (await page.getByTestId('plan').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.35);
+  await page.getByTestId('P').fill('2250 lb');
+  await expect(page.getByTestId('P-preview')).toContainText('2250 lb = 10.0085 kN');
+  expect((await model(page)).project.loads[0].P).toBeNull();
+  await page.getByTestId('P').press('Enter');
+  expect((await model(page)).project.loads[0].P).toBeCloseTo(10.0085, 4);
+});

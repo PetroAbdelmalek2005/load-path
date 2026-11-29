@@ -4,6 +4,7 @@ import { sortedLevels } from '../../model/geometry';
 import { PlanView } from '../model/PlanView';
 import { Viewer3D } from '../model/Viewer3D';
 import { NumField, SourcedField } from './fields';
+import { QtyField } from './QtyField';
 import { LengthField } from '../model/LengthField';
 import { OCCUPANCIES, municipalities } from '../../model/loadValues';
 import { loadBasis, type LoadResult } from '../../model/distribute';
@@ -236,8 +237,8 @@ function LoadEditor({ load, result, project }: { load: Load; result: LoadResult 
       {load.shape === 'area' && (
         <>
           <div className="grid2">
-            <NumField label="q1" units="kPa" value={load.q1} onCommit={(v) => upd({ q1: v })} testId="q1" />
-            <NumField label="q2 (blank = uniform)" units="kPa" value={load.q2} onCommit={(v) => upd({ q2: v })} testId="q2" />
+            <QtyField label="q1" kind="pressure" value={load.q1} onCommit={(v) => upd({ q1: v })} testId="q1" />
+            <QtyField label="q2 (blank = uniform)" kind="pressure" value={load.q2} onCommit={(v) => upd({ q2: v })} testId="q2" />
           </div>
           {load.q2 !== null && (
             <div className="grid2">
@@ -259,8 +260,8 @@ function LoadEditor({ load, result, project }: { load: Load; result: LoadResult 
             </div>
           )}
           <div className="grid2">
-            <NumField label="w1" units="kN/m" value={load.w1} onCommit={(v) => upd({ w1: v, ...(load.w2 === null || load.w2 === load.w1 ? { w2: v } : {}) })} testId="w1" />
-            <NumField label="w2" units="kN/m" value={load.w2} onCommit={(v) => upd({ w2: v })} testId="w2" />
+            <QtyField label="w1" kind="line" value={load.w1} onCommit={(v) => upd({ w1: v, ...(load.w2 === null || load.w2 === load.w1 ? { w2: v } : {}) })} testId="w1" />
+            <QtyField label="w2" kind="line" value={load.w2} onCommit={(v) => upd({ w2: v })} testId="w2" />
           </div>
           {load.surfaceId && (
             <div className="grid2">
@@ -287,14 +288,14 @@ function LoadEditor({ load, result, project }: { load: Load; result: LoadResult 
       )}
       {load.shape === 'point' && (
         <>
-          <NumField label="P (down +)" units="kN" value={load.P} onCommit={(v) => upd({ P: v })} testId="P" />
+          <QtyField label="P (down +)" kind="force" value={load.P} onCommit={(v) => upd({ P: v })} testId="P" />
           {load.memberId && <LengthField label="x along member" value={load.x} bareUnit={bu} onCommit={(v) => v !== null && upd({ x: v })} />}
           {load.at && <p className="small muted">At ({(load.at.x / 1000).toFixed(3)}, {(load.at.y / 1000).toFixed(3)}) m. Split to the neighbouring members by the lever rule (assumed).</p>}
         </>
       )}
       {load.shape === 'moment' && (
         <>
-          <NumField label="M (counter-clockwise +)" units="kN·m" value={load.M} onCommit={(v) => upd({ M: v })} testId="M" />
+          <QtyField label="M (counter-clockwise +)" kind="moment" value={load.M} onCommit={(v) => upd({ M: v })} testId="M" />
           <LengthField label="x along member" value={load.x} bareUnit={bu} onCommit={(v) => v !== null && upd({ x: v })} />
         </>
       )}
@@ -314,7 +315,8 @@ function LoadEditor({ load, result, project }: { load: Load; result: LoadResult 
               </div>
               {result.check && (
                 <div className={result.check.ok ? 'ok' : 'blocked'}>
-                  Check: force {(result.check.forceErr * 100).toFixed(4)} %, moment {(result.check.momentErr * 100).toFixed(4)} % (limit 0.01 %)
+                  Check: force {(result.check.forceErr * 100).toFixed(4)} %, moment {(result.check.momentErr * 100).toFixed(4)} % (limit 0.01 %
+                  {result.check.allowance ? `; ${result.check.allowance}` : ''})
                 </div>
               )}
             </>
@@ -369,11 +371,18 @@ function SurfaceLoads({ s }: { s: Surface }) {
           </select>
         </label>
       )}
+      <label className="f" style={{ marginTop: 6 }}>
+        Joist continuity
+        <select data-testid="continuity" value={s.joistContinuity ?? 'simple'} onChange={(e) => upd({ joistContinuity: e.target.value as 'simple' | 'continuous' })}>
+          <option value="simple">Simple: joists stop at interior supports</option>
+          <option value="continuous">Continuous over interior supports</option>
+        </select>
+      </label>
       <label className="check" style={{ marginTop: 6 }}>
         <input type="checkbox" checked={s.deadOverride !== null} onChange={(e) => upd({ deadOverride: e.target.checked ? blankSourced() : null })} /> Override the project {s.role} dead load
       </label>
       {s.deadOverride && (
-        <SourcedField label={s.role === 'floor' ? 'Dead load, includes framing' : 'Dead load per sloped area'} units="kPa" value={s.deadOverride} onChange={(v) => upd({ deadOverride: v })} />
+        <SourcedField label={s.role === 'floor' ? 'Dead load (includes framing)' : 'Dead load per sloped area'} units="kPa" value={s.deadOverride} onChange={(v) => upd({ deadOverride: v })} />
       )}
       {s.role === 'roof' && (
         <>
@@ -458,7 +467,7 @@ function ProjectLoads() {
   return (
     <section className="panel" data-testid="project-loads">
       <h2>Project loads</h2>
-      <SourcedField label="Floor dead load" units="kPa" value={ls.deadFloor} onChange={(v) => set({ deadFloor: v })} hint="Includes framing: joists, subfloor and finishes. No joist self-weight is added on top." testId="dead-floor" />
+      <SourcedField label="Floor dead load (includes framing)" units="kPa" value={ls.deadFloor} onChange={(v) => set({ deadFloor: v })} hint="Includes framing: joists, subfloor and finishes. No joist self-weight is added on top." testId="dead-floor" />
       <SourcedField label="Roof dead load (per sloped area)" units="kPa" value={ls.deadRoof} onChange={(v) => set({ deadRoof: v })} hint="Converted to horizontal projection by the roof pitch." testId="dead-roof" />
       <SourcedField label="Wall dead load (per m² of wall)" units="kPa" value={ls.deadWall} onChange={(v) => set({ deadWall: v })} />
       <h3>Climate</h3>
@@ -534,7 +543,7 @@ function Templates({ levelId }: { levelId: string }) {
             </select>
           </label>
           {t.inputs.map((i) => {
-            if (i.kind === 'kN' || i.kind === 'kPa' || i.kind === 'kN/m') return <NumField key={i.key} label={i.label} units={i.kind} value={(vals[i.key] as number | undefined) ?? null} onCommit={(v) => setVals({ ...vals, [i.key]: v })} testId={`t-${i.key}`} />;
+            if (i.kind === 'kN' || i.kind === 'kPa' || i.kind === 'kN/m') return <QtyField key={i.key} label={i.label} kind={i.kind === 'kN' ? 'force' : i.kind === 'kPa' ? 'pressure' : 'line'} value={(vals[i.key] as number | undefined) ?? null} onCommit={(v) => setVals({ ...vals, [i.key]: v })} testId={`t-${i.key}`} />;
             if (i.kind === 'length') return <LengthField key={i.key} label={i.label} value={(vals[i.key] as number | undefined) ?? null} bareUnit={project.defaults.bareUnit} onCommit={(v) => setVals({ ...vals, [i.key]: v })} />;
             if (i.kind === 'pattern')
               return (

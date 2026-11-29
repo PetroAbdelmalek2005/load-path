@@ -2,9 +2,11 @@
 // Surfaces span one way. Each strip along the span is treated as simple spans between adjacent supports
 // (lever rule / strip statics), so force and moment are conserved. Overhangs act as cantilevers of the end span.
 import type { AreaLoad, Element, Load, LineLoadM, Opening, Pattern, Project, Pt, Surface, Wall } from './types';
-import { dist, openingEnds, sortedLevels, type SectionTable } from './geometry';
+import { dist, openingEnds, pointInPolygon, sortedLevels, type SectionTable } from './geometry';
 import { generatedLoads, type GeneratedLoad } from './generated';
 import { FIRST_JOIST_OFFSET, MIN_JOISTS_SMEARED } from './loadValues';
+import { buildMesh, solveLoadSet } from '../engine/solver/beam';
+import { postGeometry } from './geometry';
 
 export type Method = 'strip-statics' | 'lever' | 'joist-points' | 'smeared-line' | 'parallel-line' | 'direct' | 'self-weight' | 'typical-rafter';
 
@@ -26,6 +28,8 @@ export interface DistItem {
   method: Method;
   /** True for per-member views of a load already counted elsewhere (typical rafter). Not part of the totals check. */
   view: boolean;
+  /** Upward on the member. Shown as its own item, never netted against gravity loads. */
+  uplift: boolean;
 }
 
 export interface Totals {
@@ -43,7 +47,10 @@ export interface LoadResult {
   items: DistItem[];
   applied: Totals;
   distributed: Totals;
-  check: { ok: boolean; forceErr: number; momentErr: number } | null;
+  check: { ok: boolean; forceErr: number; momentErr: number; allowance?: string } | null;
+  /** Absolute moment allowance (kN·m) where lumping to joists moves the load by design. */
+  momentAllowance?: number;
+  momentAllowanceNote?: string;
   warnings: string[];
   needsReview: boolean;
   unverified: string[];
@@ -70,6 +77,8 @@ export interface Distribution {
   loads: LoadResult[];
   surfaces: SurfaceInfo[];
   byMember: Map<string, DistItem[]>;
+  /** Plain-language warnings per member, e.g. uplift. */
+  memberWarnings: Map<string, string[]>;
   generated: GeneratedLoad[];
 }
 
@@ -241,6 +250,37 @@ function leverPoint(us: number[], u: number, P: number, out: number[]): number {
   return 0;
 }
 
+// ---------- Continuous joists: solve the strip as a continuous beam on its supports ----------
+
+type LineFn = (us: number[], ua: number, ub: number, qa: number, qb: number, out: number[]) => number;
+type PointFn = (us: number[], u: number, P: number, out: number[]) => number;
+
+/** Continuous strip, linear load: reactions by the engine's beam solver (pins at every support). */
+function contLine(us: number[], ua: number, ub: number, qa: number, qb: number, out: number[]): number {
+  if (us.length < 2 || ub - ua < 1e-9) return leverLine(us, ua, ub, qa, qb, out);
+  const x0 = Math.min(ua, us[0]!);
+  const x1 = Math.max(ub, us[us.length - 1]!);
+  const supports = us.map((u, i) => ({ id: `s${i}`, x: (u - x0) / 1000, type: 'pin' as const, bearingLength: null }));
+  const load = { id: 'q', pattern: 'D' as const, label: 'strip', shape: 'line' as const, x1: (ua - x0) / 1000, x2: (ub - x0) / 1000, w1: qa, w2: qb };
+  const mesh = buildMesh((x1 - x0) / 1000, supports, [load.x1, load.x2], 1000, 1);
+  const r = solveLoadSet(mesh, [load]);
+  r.reactions.forEach((rx, i) => (out[i]! += rx.V * 1000)); // q × m → q × mm, as leverLine
+  return 0;
+}
+
+function contPoint(us: number[], u: number, P: number, out: number[]): number {
+  if (us.length < 2) return leverPoint(us, u, P, out);
+  const x0 = Math.min(u, us[0]!);
+  const x1 = Math.max(u, us[us.length - 1]!);
+  const supports = us.map((x, i) => ({ id: `s${i}`, x: (x - x0) / 1000, type: 'pin' as const, bearingLength: null }));
+  const load = { id: 'P', pattern: 'D' as const, label: 'strip', shape: 'point' as const, x: (u - x0) / 1000, P };
+  const mesh = buildMesh((x1 - x0) / 1000, supports, [load.x], 1000, 1);
+  solveLoadSet(mesh, [load]).reactions.forEach((rx, i) => (out[i]! += rx.V));
+  return 0;
+}
+
+const strip = (s: Surface): { line: LineFn; point: PointFn } => (s.joistContinuity === 'continuous' ? { line: contLine, point: contPoint } : { line: leverLine, point: leverPoint });
+
 // ---------- Exact polygon integrals (independent check) ----------
 
 /** ∫q dA, ∫q·x dA, ∫q·y dA over a polygon for q linear in plan. Exact (fan triangulation, edge-midpoint rule). */
@@ -275,7 +315,7 @@ function itemTotals(items: DistItem[], members: Map<string, { a: Pt; b: Pt }>): 
     if (it.view) continue;
     const m = members.get(it.memberId)!;
     const L = dist(m.a, m.b);
-    const at = (x: number) => ({ x: m.a.x + ((m.b.x - m.a.x) * x) / L, y: m.a.y + ((m.b.y - m.a.y) * x) / L });
+    const at = (x: number) => (L === 0 ? m.a : { x: m.a.x + ((m.b.x - m.a.x) * x) / L, y: m.a.y + ((m.b.y - m.a.y) * x) / L });
     if (it.shape === 'point') {
       const p = at(it.x);
       F += it.P;
@@ -349,6 +389,9 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
       }
     }
     if (blocked && !errors.includes(blocked) && e.role === 'roof') errors.push(blocked);
+    const us = [...new Set(segs.map((g) => Math.round(g.u)))];
+    if (us.length >= 3 && (e.joistContinuity ?? 'simple') === 'simple')
+      warnings.push(`${e.label}: assumes joists stop at interior supports. If continuous, the interior reaction can be up to 25% higher.`);
     const info: SurfaceInfo = {
       surfaceId: e.id,
       label: e.label,
@@ -391,7 +434,9 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
       const forceErr = Math.abs(res.distributed.F - res.applied.F) / ref;
       const mref = Math.max(Math.hypot(res.applied.Mx, res.applied.My), ref * 0.001);
       const momentErr = Math.hypot(res.distributed.Mx - res.applied.Mx, res.distributed.My - res.applied.My) / mref;
-      res.check = { ok: forceErr <= CHECK_TOL && momentErr <= CHECK_TOL, forceErr, momentErr };
+      const momentAbs = Math.hypot(res.distributed.Mx - res.applied.Mx, res.distributed.My - res.applied.My);
+      const momentOk = momentErr <= CHECK_TOL || (res.momentAllowance !== undefined && momentAbs <= res.momentAllowance + 1e-12);
+      res.check = { ok: forceErr <= CHECK_TOL && momentOk, forceErr, momentErr, allowance: res.momentAllowanceNote };
       if (!res.check.ok) res.warnings.push(`Distribution check failed for ${load.label}: force error ${(forceErr * 100).toFixed(3)} %, moment error ${(momentErr * 100).toFixed(3)} %. Some load is not reaching a member.`);
     }
   }
@@ -409,9 +454,33 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
       pattern: 'D',
       generated: true,
       blocked: null,
-      items: [{ memberId: e.id, pattern: 'D', shape: 'line', x1: 0, x2: L, w1: w, w2: w, x: 0, P: 0, M: 0, loadId: `sw:${e.id}`, loadLabel: `${e.label} self-weight`, surfaceId: null, method: 'self-weight', view: false }],
+      items: [{ memberId: e.id, pattern: 'D', shape: 'line', x1: 0, x2: L, w1: w, w2: w, x: 0, P: 0, M: 0, loadId: `sw:${e.id}`, loadLabel: `${e.label} self-weight`, surfaceId: null, method: 'self-weight', view: false, uplift: false }],
       applied: { F: (w * L) / 1000, Mx: 0, My: 0 },
       distributed: { F: (w * L) / 1000, Mx: 0, My: 0 },
+      check: null,
+      warnings: [],
+      needsReview: false,
+      unverified: ['loads.woodDensity'],
+    });
+  }
+
+  // Posts: self-weight as an axial load at the base (A × length × density).
+  for (const e of p.elements) {
+    if (e.kind !== 'post') continue;
+    const d = tables.depths[e.section.size];
+    if (!d) continue;
+    const len = Math.max(0, postGeometry(p, e, tables).length);
+    const P = e.section.plies * tables.plyThickness * d * 1e-6 * (len / 1000) * density;
+    members.set(e.id, { a: e.at, b: e.at });
+    results.push({
+      loadId: `sw:${e.id}`,
+      label: `${e.label} self-weight`,
+      pattern: 'D',
+      generated: true,
+      blocked: null,
+      items: [{ memberId: e.id, pattern: 'D', shape: 'point', x1: 0, x2: 0, w1: 0, w2: 0, x: 0, P, M: 0, loadId: `sw:${e.id}`, loadLabel: `${e.label} self-weight (axial, at the base)`, surfaceId: null, method: 'self-weight', view: false, uplift: false }],
+      applied: { F: P, Mx: 0, My: 0 },
+      distributed: { F: P, Mx: 0, My: 0 },
       check: null,
       warnings: [],
       needsReview: false,
@@ -427,7 +496,7 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
       const src = allLoads.find((x) => x.load.id === res.loadId)?.load;
       if (!src || res.blocked || src.shape !== 'area' || src.surfaceId !== r.surfaceId || src.polygon || src.q2 !== null || src.q1 === null) continue;
       const w = (src.q1 * r.spacing) / 1000;
-      res.items.push({ memberId: r.id, pattern: src.pattern, shape: 'line', x1: 0, x2: L, w1: w, w2: w, x: 0, P: 0, M: 0, loadId: src.id, loadLabel: src.label, surfaceId: r.surfaceId, method: 'typical-rafter', view: true });
+      res.items.push({ memberId: r.id, pattern: src.pattern, shape: 'line', x1: 0, x2: L, w1: w, w2: w, x: 0, P: 0, M: 0, loadId: src.id, loadLabel: src.label, surfaceId: r.surfaceId, method: 'typical-rafter', view: true, uplift: false });
     }
   }
 
@@ -447,13 +516,32 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     if (!byMember.has(it.memberId)) byMember.set(it.memberId, []);
     byMember.get(it.memberId)!.push(it);
   }
-  return { loads: results, surfaces: [...surfaces.values()].map((x) => x.info), byMember, generated: gens };
+  // Uplift: its own items, never netted; warned on the member (M4 checks it with reduced dead load).
+  const memberWarnings = new Map<string, string[]>();
+  for (const r of results) for (const it of r.items) {
+    if (!it.uplift || it.view) continue;
+    const label = p.elements.find((e) => e.id === it.memberId)?.label ?? it.memberId;
+    const amount = it.shape === 'point' ? `${Math.abs(it.P).toFixed(3)} kN` : `up to ${Math.max(Math.abs(it.w1), Math.abs(it.w2)).toFixed(3)} kN/m`;
+    const msg = `${label} receives uplift (${it.pattern}) from ${it.loadLabel}: ${amount}. Shown separately, not netted against gravity loads. Anchorage is checked in Milestone 4 with reduced dead load.`;
+    if (!memberWarnings.has(it.memberId)) memberWarnings.set(it.memberId, []);
+    memberWarnings.get(it.memberId)!.push(msg);
+    if (!r.warnings.includes(msg)) r.warnings.push(msg);
+  }
+  return { loads: results, surfaces: [...surfaces.values()].map((x) => x.info), byMember, memberWarnings, generated: gens };
 }
 
 type SurfMap = Map<string, { s: Surface; f: Frame; segs: Seg[]; info: SurfaceInfo; blocked: string | null }>;
 
 function pushLine(res: LoadResult, load: Load, g: Seg, f: Frame, va: number, vb: number, wa: number, wb: number, method: Method, surfaceId: string | null) {
   if (Math.abs(wa) < 1e-12 && Math.abs(wb) < 1e-12) return;
+  // A piece that changes sign is split, so uplift is never netted against gravity.
+  if ((wa > 1e-12 && wb < -1e-12) || (wa < -1e-12 && wb > 1e-12)) {
+    const vz = va + ((vb - va) * wa) / (wa - wb);
+    pushLine(res, load, g, f, va, vz, wa, 0, method, surfaceId);
+    pushLine(res, load, g, f, vz, vb, 0, wb, method, surfaceId);
+    return;
+  }
+  const uplift = wa + wb < 0;
   let x1 = memberX(g.member, fromUV(f, g.u, va));
   let x2 = memberX(g.member, fromUV(f, g.u, vb));
   let w1 = wa;
@@ -464,7 +552,7 @@ function pushLine(res: LoadResult, load: Load, g: Seg, f: Frame, va: number, vb:
   }
   const prev = res.items[res.items.length - 1];
   // Merge with the previous piece when it continues the same straight line on the same member.
-  if (prev && prev.memberId === g.member.id && prev.shape === 'line' && prev.method === method && Math.abs(prev.x2 - x1) < 1e-6) {
+  if (prev && prev.memberId === g.member.id && prev.shape === 'line' && prev.method === method && prev.uplift === uplift && Math.abs(prev.x2 - x1) < 1e-6) {
     const s1 = (prev.w2 - prev.w1) / (prev.x2 - prev.x1);
     const s2 = (w2 - w1) / (x2 - x1);
     if (Math.abs(prev.w2 - w1) < 1e-9 && Math.abs(s1 - s2) < 1e-9) {
@@ -473,12 +561,12 @@ function pushLine(res: LoadResult, load: Load, g: Seg, f: Frame, va: number, vb:
       return;
     }
   }
-  res.items.push({ memberId: g.member.id, pattern: load.pattern, shape: 'line', x1, x2, w1, w2, x: 0, P: 0, M: 0, loadId: load.id, loadLabel: load.label, surfaceId, method, view: false });
+  res.items.push({ memberId: g.member.id, pattern: load.pattern, shape: 'line', x1, x2, w1, w2, x: 0, P: 0, M: 0, loadId: load.id, loadLabel: load.label, surfaceId, method, view: false, uplift });
 }
 
 function pushPoint(res: LoadResult, load: Load, g: Seg, f: Frame, v: number, P: number, method: Method, surfaceId: string | null) {
   if (Math.abs(P) < 1e-12) return;
-  res.items.push({ memberId: g.member.id, pattern: load.pattern, shape: 'point', x1: 0, x2: 0, w1: 0, w2: 0, x: memberX(g.member, fromUV(f, g.u, v)), P, M: 0, loadId: load.id, loadLabel: load.label, surfaceId, method, view: false });
+  res.items.push({ memberId: g.member.id, pattern: load.pattern, shape: 'point', x1: 0, x2: 0, w1: 0, w2: 0, x: memberX(g.member, fromUV(f, g.u, v)), P, M: 0, loadId: load.id, loadLabel: load.label, surfaceId, method, view: false, uplift: P < 0 });
 }
 
 function supportsAt(segs: Seg[], v: number): Seg[] {
@@ -498,7 +586,7 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
     if (load.shape === 'line') {
       if (load.w1 === null || load.w2 === null) throw new Error(`${load.label}: enter w1 and w2.`);
       if (!(load.x2 > load.x1) || load.x1 < -1e-6 || load.x2 > L + 1e-6) throw new Error(`${load.label}: x1 and x2 must lie on the member (0 to ${(L / 1000).toFixed(3)} m) with x2 > x1.`);
-      res.items.push({ memberId, pattern: load.pattern, shape: 'line', x1: load.x1, x2: load.x2, w1: load.w1, w2: load.w2, x: 0, P: 0, M: 0, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false });
+      res.items.push({ memberId, pattern: load.pattern, shape: 'line', x1: load.x1, x2: load.x2, w1: load.w1, w2: load.w2, x: 0, P: 0, M: 0, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false, uplift: load.w1 + load.w2 < 0 });
       const len = (load.x2 - load.x1) / 1000;
       const wm = (load.w1 + load.w2) / 2;
       const p1 = at(load.x1);
@@ -508,12 +596,12 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
     } else if (load.shape === 'point') {
       if (load.P === null) throw new Error(`${load.label}: enter P.`);
       if (load.x < -1e-6 || load.x > L + 1e-6) throw new Error(`${load.label}: x must lie on the member.`);
-      res.items.push({ memberId, pattern: load.pattern, shape: 'point', x1: 0, x2: 0, w1: 0, w2: 0, x: load.x, P: load.P, M: 0, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false });
+      res.items.push({ memberId, pattern: load.pattern, shape: 'point', x1: 0, x2: 0, w1: 0, w2: 0, x: load.x, P: load.P, M: 0, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false, uplift: load.P < 0 });
       const q = at(load.x);
       res.applied = { F: load.P, Mx: (load.P * q.y) / 1000, My: (load.P * q.x) / 1000 };
     } else if (load.shape === 'moment') {
       if (load.M === null) throw new Error(`${load.label}: enter M.`);
-      res.items.push({ memberId, pattern: load.pattern, shape: 'moment', x1: 0, x2: 0, w1: 0, w2: 0, x: load.x, P: 0, M: load.M, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false });
+      res.items.push({ memberId, pattern: load.pattern, shape: 'moment', x1: 0, x2: 0, w1: 0, w2: 0, x: load.x, P: 0, M: load.M, loadId: load.id, loadLabel: load.label, surfaceId: null, method: 'direct', view: false, uplift: false });
     }
     return;
   }
@@ -537,7 +625,7 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
     const at = supportsAt(segs, q.y);
     if (at.length === 0) throw new Error(`${load.label}: no support under its strip.`);
     const R = at.map(() => 0);
-    leverPoint(at.map((g) => g.u), q.x, load.P, R);
+    strip(s).point(at.map((g) => g.u), q.x, load.P, R);
     at.forEach((g, i) => pushPoint(res, load, g, f, q.y, R[i]!, 'lever', s.id));
     if (at.length === 1) res.warnings.push(`${load.label}: only one support under its strip; the moment is not balanced.`);
     res.applied = { F: load.P, Mx: (load.P * load.at.y) / 1000, My: (load.P * load.at.x) / 1000 };
@@ -565,7 +653,15 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
     qPlan = (pp: Pt) => load.q1! + ((load.q2! - load.q1!) * ((pp.x * d.x + pp.y * d.y - t0) / (t1 - t0 || 1)));
   }
   if (load.polygon) {
-    const outside = load.polygon.filter((q) => !scan(poly, toUV(f, q).y + 1e-7).some(([a, b]) => toUV(f, q).x >= a - 1 && toUV(f, q).x <= b + 1));
+    // A corner on the surface edge counts as inside (1 mm tolerance).
+    const onEdge = (q: Pt) =>
+      s.polygon.some((a, i) => {
+        const b = s.polygon[(i + 1) % s.polygon.length]!;
+        const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / L2));
+        return Math.hypot(q.x - (a.x + t * (b.x - a.x)), q.y - (a.y + t * (b.y - a.y))) <= 1;
+      });
+    const outside = load.polygon.filter((q) => !onEdge(q) && !pointInPolygon(q, s.polygon));
     if (outside.length) res.warnings.push(`${load.label}: part of the patch is outside ${s.label}. Only the part on the surface is distributed.`);
   }
   // Applied totals: exact integral over the region (patch assumed inside the surface).
@@ -586,7 +682,7 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
     for (const [ua, ub] of intervals) {
       const qa = qPlan(fromUV(f, ua, v));
       const qb = qPlan(fromUV(f, ub, v));
-      lost += leverLine(sup.map((g) => g.u), ua, ub, qa, qb, R) / 1000; // kN/m
+      lost += strip(s).line(sup.map((g) => g.u), ua, ub, qa, qb, R) / 1000; // kN/m
     }
     for (let i = 0; i < R.length; i++) R[i] = R[i]! / 1000; // kN/m on each support
     // Edge beyond the outermost supports
@@ -662,9 +758,7 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
       const vMin = Math.min(...poly.map((q) => q.y)) + FIRST_JOIST_OFFSET;
       const sp = s.joistSpacing;
       // Each joist takes the line load over its tributary width (half the spacing each side), at its real position.
-      let F = 0;
-      let Mx = 0;
-      let My = 0;
+      
       for (let vj = vMin + Math.ceil((v0 - sp / 2 - vMin) / sp) * sp; vj <= v1 + sp / 2; vj += sp) {
         const lo = Math.max(v0, vj - sp / 2);
         const hi = Math.min(v1, vj + sp / 2);
@@ -673,16 +767,14 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
         const at = supportsAt(segs, vj);
         if (at.length === 0) throw new Error(`${load.label}: no support under the joist at ${(vj / 1000).toFixed(3)} m.`);
         const R = at.map(() => 0);
-        leverPoint(at.map((g) => g.u), u, P, R);
+        strip(s).point(at.map((g) => g.u), u, P, R);
         at.forEach((g, i) => pushPoint(res, load, g, f, vj, R[i]!, 'joist-points', s.id));
-        const pp = fromUV(f, u, vj);
-        F += P;
-        Mx += (P * pp.y) / 1000;
-        My += (P * pp.x) / 1000;
       }
-      // The check compares against the lumped joist loads (each moved at most half a spacing to its joist).
-      res.applied = { F, Mx, My };
-      res.warnings.push(`${load.label}: placed as a point load on each joist it crosses (P = w × spacing at the joist). Totals checked against the lumped joist loads.`);
+      // Checked against the line as drawn: force exactly; moment within F × half a joist spacing,
+      // because each piece moves at most half a spacing to its joist.
+      res.momentAllowance = (res.applied.F * sp) / 2 / 1000;
+      res.momentAllowanceNote = `moment allowance F × s/2 = ${res.applied.F.toFixed(3)} kN × ${(sp / 2000).toFixed(3)} m = ${res.momentAllowance.toFixed(4)} kN·m (lumping to joists)`;
+      res.warnings.push(`${load.label}: placed as a point load on each joist it crosses (P = w × spacing at the joist). Checked against the line as drawn; the moment is allowed to differ by up to F × half a joist spacing.`);
     } else {
       const cuts = [...new Set([v0, v1, ...segs.flatMap((g) => [g.v0, g.v1]).filter((v) => v > v0 && v < v1)])].sort((a, b) => a - b);
       for (let k = 0; k + 1 < cuts.length; k++) {
@@ -691,7 +783,7 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
         const at = supportsAt(segs, (c0 + c1) / 2);
         if (at.length === 0) throw new Error(`${load.label}: part of the line has no support under it.`);
         const R = at.map(() => 0);
-        leverPoint(at.map((g) => g.u), u, 1, R);
+        strip(s).point(at.map((g) => g.u), u, 1, R);
         at.forEach((g, i) => pushLine(res, load, g, f, c0, c1, wAtV(c0) * R[i]!, wAtV(c1) * R[i]!, 'smeared-line', s.id));
       }
     }
@@ -705,29 +797,18 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
     const v = (A.y + B.y) / 2;
     const ua = Math.min(A.x, B.x);
     const ub = Math.max(A.x, B.x);
-    let F = 0;
-    let Mx = 0;
-    let My = 0;
+    
     for (let k = 0; k < n; k++) {
       const vk = v + (n > 1 ? (k - (n - 1) / 2) * s.joistSpacing! : 0);
       const at = supportsAt(segs, vk);
       if (at.length === 0) throw new Error(`${load.label}: no support under the joist line at ${(vk / 1000).toFixed(3)} m.`);
       const R = at.map(() => 0);
       // w in kN/m along u (mm): ∫w du / 1000 = kN
-      leverLine(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, R);
+      strip(s).line(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, R);
       at.forEach((g, i) => pushPoint(res, load, g, f, vk, R[i]! / 1000, 'parallel-line', s.id));
-      const tot = (((wAtU(ua) + wAtU(ub)) / 2) * (ub - ua)) / 1000 / n;
-      // resultant position along u for a trapezoid
-      const wa = wAtU(ua);
-      const wb = wAtU(ub);
-      const uc = ua + ((ub - ua) * (wa + 2 * wb)) / (3 * (wa + wb) || 1);
-      const pp = fromUV(f, uc, vk);
-      F += tot;
-      Mx += (tot * pp.y) / 1000;
-      My += (tot * pp.x) / 1000;
     }
-    res.applied = { F, Mx, My };
-    if (n > 1) res.warnings.push(`${load.label}: spread over ${n} joists at ${s.joistSpacing} mm. Totals checked against the spread joist lines.`);
+    // Checked against the line as drawn. Spread joists are symmetric about the line, so the resultant does not move.
+    if (n > 1) res.warnings.push(`${load.label}: spread over ${n} joists at ${s.joistSpacing} mm, centred on the line. Checked against the line as drawn.`);
     return;
   }
   throw new Error(`${load.label}: draw line loads on a surface parallel or perpendicular to the joists (within 5°).`);

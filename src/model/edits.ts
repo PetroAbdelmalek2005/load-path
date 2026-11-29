@@ -219,6 +219,7 @@ export function addSurface(p: Project, levelId: string, role: SurfaceRole, polyg
     snowCbRule: null,
     slippery: false,
     ridgeType: null,
+    joistContinuity: 'simple',
     ...over,
     id: newId('surface'),
   };

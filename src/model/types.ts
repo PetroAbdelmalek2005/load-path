@@ -108,6 +108,8 @@ export interface Surface extends ElementBase {
   snowCbRule: 'part4' | 'part9' | null;
   slippery: boolean;
   ridgeType: RidgeType | null;
+  /** Joists stop at interior supports (simple) or run continuous over them. Missing in older files = simple. */
+  joistContinuity?: 'simple' | 'continuous';
 }
 
 export type RidgeType = 'ridge-beam' | 'ridge-board-ties' | 'ridge-board-no-ties';
