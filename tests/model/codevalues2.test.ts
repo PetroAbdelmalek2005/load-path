@@ -1,4 +1,5 @@
-// Code values filled by Baher on 2026-11-29 (2024 OBC), and the rules that use them.
+// Rules that use the code values Baher filled on 2026-11-29 (2024 OBC).
+// Since M4 step 0 these read the TEST DATA fixture (tests/fixtures/code-values.test-data.json), a snapshot of that file.
 import { describe, expect, it } from 'vitest';
 import { buildCodeValues, listEntries } from '../../src/model/codeValues';
 import { snowFromFactors, type InputValue } from '../../src/engine/snow';
@@ -24,8 +25,8 @@ function projectIn(muni: string) {
   return p;
 }
 
-describe('Verified entries', () => {
-  it('every value Baher filled is verified by Baher on 2026-11-29', () => {
+describe('TEST DATA fixture: snapshot of the verified entries', () => {
+  it('every value Baher filled is verified by Baher on 2026-11-29 (in the snapshot)', () => {
     const e = listEntries();
     for (const k of ['combinations', 'snow.Is_ULS_normal', 'snow.Is_SLS_normal', 'snow.Cb_default', 'snow.Cw_default', 'snow.Ca_default', 'snow.Cs_rule', 'snow.Cs_rule_slippery', 'snow.largeRoofLimit', 'snow.part4SrCap', 'snow.Cb_part9', 'snow.part9Minimum', 'snow.climateByMunicipality', 'loads.occupancy.atticStorage', 'loads.occupancy.atticLimited', 'loads.occupancy.balcony', 'loads.occupancy.garage', 'loads.occupancy.stairsDwelling', 'loads.occupancy.deckPart9', 'loads.occupancy.deckPart4']) {
       const x = e.get(k)!;
