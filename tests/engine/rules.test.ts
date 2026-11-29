@@ -177,3 +177,14 @@ describe('KD with opposite-sign effects (Baher, 2026-11-23)', () => {
     expect(oppositeSeen).toBeGreaterThanOrEqual(0);
   }, 60_000);
 });
+
+describe('Part 9 snow has no importance factor (Baher, 2026-11-29)', () => {
+  it('SLS deflection: Part 4 snow × 0.9, Part 9 snow × 1.0; ULS: both × 1.0', () => {
+    const s4 = runMember(member(4, [sup('A', 0), sup('B', 4)], [udl('S', 2, 0, 4)], { includeSelfWeight: false }), cv);
+    const p9load = { ...udl('S', 2, 0, 4), noImportance: true };
+    const s9 = runMember(member(4, [sup('A', 0), sup('B', 4)], [p9load], { includeSelfWeight: false }), cv);
+    near(s4.checks.deflectionLiveSnow[0]!.demand!.value, 0.9 * s9.checks.deflectionLiveSnow[0]!.demand!.value);
+    near(s4.checks.bending.demand!.value, s9.checks.bending.demand!.value);
+    near(s9.reactions[0]!.S, 4.0);
+  });
+});
