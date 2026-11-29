@@ -53,8 +53,8 @@ export interface PostInput {
   section: SawnSection;
   height: number; // m
   Ke: number;
-  /** Specified axial loads from above, kN. Snow before Is. */
-  loads: { D: number; L: number; S: number };
+  /** Specified axial loads from above, kN. S is Part 4 snow before Is; S9 is Part 9 snow (no Is). */
+  loads: { D: number; L: number; S: number; S9?: number };
   includeSelfWeight: boolean;
   wetOrExterior: boolean;
   KS?: Partial<ServiceFactors>;
@@ -104,16 +104,17 @@ export function checkPost(p: PostInput, cv: CodeValues): PostResult {
   const selfWeight = p.includeSelfWeight ? b * d * 1e-6 * p.height * uses.cv(cv.woodDensity) : 0;
   const builtUpFactor = p.section.plies > 1 ? uses.cv(cv.builtUpColumnFactor) : 1.0;
   const hasS = p.loads.S !== 0;
+  const S9 = p.loads.S9 ?? 0;
   const IsU = hasS ? uses.cv(cv.IsULS) : cv.IsULS.value;
   const D = p.loads.D + selfWeight;
 
   const cases = uses.cv(cv.combinations).map((c): PostCaseResult => {
     const deadOnly = c.L === 0 && c.S === 0;
-    const PS = (c.L !== 0 ? p.loads.L : 0) + (c.S !== 0 ? IsU * p.loads.S : 0);
+    const PS = (c.L !== 0 ? p.loads.L : 0) + (c.S !== 0 ? IsU * p.loads.S + S9 : 0);
     const kd = kdFrom(D, PS, deadOnly, cv, uses); // axial: load effect = total load
     const Fc = sp.fc * kd.KD * 1.0 * KS.fc * KT; // KH = 1.0 for posts
     const res = columnResistance(b, d, Le, Fc, sp.E05, KS.E, KT, cv, uses);
-    const Pf = c.D * D + c.L * p.loads.L + c.S * IsU * p.loads.S;
+    const Pf = c.D * D + c.L * p.loads.L + c.S * (IsU * p.loads.S + S9);
     const Pr = res.governing.Pr * builtUpFactor;
     return { combination: c, Pf, kd, resistance: res, PrSolid: res.governing.Pr, Pr, ratio: Pf / Pr };
   });

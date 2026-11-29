@@ -795,17 +795,20 @@
       "note": "Untreated wood"
     },
     "part9MinBearing": {
-      "value": null,
+      "value": {
+        "beams": null,
+        "joists": null
+      },
       "units": "mm",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
         "edition": "to confirm",
-        "ref": "9.23.8.1 (to confirm)"
+        "ref": "beams: 9.23.8.1 (to confirm); joists: to confirm"
       },
       "verified": false,
       "verifiedBy": null,
       "verifiedDate": null,
-      "note": "Part 9 minimum bearing length. Blank until Baher enters it; the partial-bearing warning uses it once filled."
+      "note": "Part 9 minimum bearing lengths, mm: beams and joists separately. Blank until Baher enters them; the partial-bearing warning uses the beam value once filled. Joists are for M5."
     }
   },
   "serviceability": {

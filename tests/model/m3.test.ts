@@ -1,6 +1,6 @@
 // Milestone 3 acceptance tests (docs/ACCEPTANCE_TESTS.md). Values marked TEST DATA are not real code values.
 import { describe, expect, it } from 'vitest';
-import { addBeam, addLevel, addSurface, addWall, newProject, moveElement, newId } from '../../src/model/edits';
+import { addBeam, addLevel, addSurface as addSurfaceRaw, addWall, newProject, moveElement, newId } from '../../src/model/edits';
 import { distribute, loadBasis, type DistItem } from '../../src/model/distribute';
 import { sectionTables } from '../../src/model/codeValues';
 import { slopeToHorizontal, snowFromFactors, type InputValue } from '../../src/engine/snow';
@@ -12,6 +12,8 @@ import { postGeometry } from '../../src/model/geometry';
 import type { AreaLoad, Load, PointLoadM, Project, Pt, Surface, Wall } from '../../src/model/types';
 
 const T = sectionTables();
+/** M3 tests pin simple joists explicitly (M4 made unset = envelope; Baher 2026-11-29). */
+const addSurface: typeof addSurfaceRaw = (p, levelId, role, polygon, over = {}) => addSurfaceRaw(p, levelId, role, polygon, { joistContinuity: 'simple', ...over });
 const DENSITY = 5.0;
 
 /** Test M floor: 4.0 m × 3.6 m, joists span 2.0 m each way (along x) from two exterior walls to a centre beam. */

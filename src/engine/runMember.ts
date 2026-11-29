@@ -70,6 +70,14 @@ export interface Diagrams {
   deflection: { name: string; max: number[]; min: number[]; allLoaded: number[] }[];
 }
 
+/** Largest ratio of each check under each ULS combination (over all patterns), so the panel can show every combination. */
+export interface ComboRatios {
+  name: string;
+  bending: number | null;
+  shear: number;
+  bearing: number | null;
+}
+
 export interface MemberResult {
   section: SectionProps & { KH: number; EI: number; KS: ServiceFactors; KT: number };
   segments: Segment[];
@@ -88,6 +96,7 @@ export interface MemberResult {
     negative: { value: number; x: number; at: CaseRef } | null;
   };
   equilibrium: EquilibriumResult[];
+  byCombination: ComboRatios[];
   diagrams: Diagrams;
   warnings: string[];
   assumed: string[];
@@ -130,6 +139,12 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const hasSnow = loads.some((l) => l.pattern === 'S');
   const IsU = hasSnow ? common.cv(cv.IsULS) : cv.IsULS.value;
   const IsS = cv.IsSLS.value;
+  // Part 9 snow (noIs) is solved as S / Is, so that every later "× Is" leaves it unchanged (one set for ULS, one for SLS).
+  const scaleLoad = (l: MemberLoad, k: number): MemberLoad =>
+    l.shape === 'line' ? { ...l, w1: l.w1 * k, w2: l.w2 * k } : l.shape === 'point' ? { ...l, P: l.P * k } : { ...l, M: l.M * k };
+  const hasNoIs = loads.some((l) => l.pattern === 'S' && l.noIs);
+  if (hasNoIs && (!(IsU > 0) || !(IsS > 0))) throw new MemberInputError('Is must be greater than zero.');
+  const loadsULS = hasNoIs ? loads.map((l) => (l.pattern === 'S' && l.noIs ? scaleLoad(l, 1 / IsU) : l)) : loads;
   const combos: Combination[] = common.cv(cv.combinations);
   common.cv(cv.kdStandard);
   common.cv(cv.kdPermanent);
@@ -148,11 +163,13 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
       `This member has ${nSeg} span segments. Pattern loading runs every on/off case only up to ${input.settings.maxSpans}. Split the member or ask for a larger limit.`,
     );
   }
-  const uc = solveUnitCases(mesh, loads);
+  const uc = solveUnitCases(mesh, loadsULS);
   const nn = mesh.xs.length;
   const nSup = input.supports.length;
   const sumL = buildMaskSums(uc.L, uc.totals.L, nn, nSup);
   const sumS = buildMaskSums(uc.S, uc.totals.S, nn, nSup);
+  const ucSls = hasNoIs ? solveUnitCases(mesh, loads.filter((l) => l.pattern === 'S').map((l) => (l.noIs ? scaleLoad(l, 1 / IsS) : l))) : null;
+  const sumSsls = ucSls ? buildMaskSums(ucSls.S, ucSls.totals.S, nn, nSup) : sumS;
   const allMask = (1 << nSeg) - 1;
 
   const equilibrium = [
@@ -211,9 +228,13 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const reacMax = input.supports.map(() => ({ v: -Infinity, c: combos[0]!, mL: 0, mS: 0 }));
   const reacMin = input.supports.map(() => ({ v: Infinity, c: combos[0]!, mL: 0, mS: 0 }));
   let caseCount = 0;
+  const bestMc: Best[] = combos.map(() => null);
+  const bestVc: Best[] = combos.map(() => null);
+  const bestQc: number[] = combos.map(() => -Infinity);
 
   const D = uc.D;
-  for (const c of combos) {
+  for (let ci = 0; ci < combos.length; ci++) {
+    const c = combos[ci]!;
     const deadOnly = c.L === 0 && c.S === 0;
     const fS = c.S * IsU;
     for (const mL of masksFor(uc.has.L, c.L, nSeg)) {
@@ -236,10 +257,12 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
             if (Mf < env.Mmin[st]!) env.Mmin[st] = Mf;
             if (Mf > 1e-9 && (!bestPos || Mf > bestPos.f)) bestPos = { r: 0, c, mL, mS, st, f: Mf, kd: 0 };
             if (Mf < -1e-9 && (!bestNeg || Mf < bestNeg.f)) bestNeg = { r: 0, c, mL, mS, st, f: Mf, kd: 0 };
-            // KD can never be below kdMin, so skip points that cannot beat the current worst ratio.
-            if (Mr1 > 0 && (!bestM || Math.abs(Mf) > bestM.r * Mr1 * kdMin)) {
+            // KD can never be below kdMin, so skip points that cannot beat this combination's worst ratio.
+            const bmc = bestMc[ci];
+            if (Mr1 > 0 && (!bmc || Math.abs(Mf) > bmc.r * Mr1 * kdMin)) {
               const kd = Math.min(kdFast(md, (c.L !== 0 ? ml : 0) + (c.S !== 0 ? IsU * ms : 0), deadOnly), kdTot);
               const r = Math.abs(Mf) / (Mr1 * kd);
+              if (!bmc || r > bmc.r) bestMc[ci] = { r, c, mL, mS, st, f: Mf, kd };
               if (!bestM || r > bestM.r) bestM = { r, c, mL, mS, st, f: Mf, kd };
             }
             const vd = vD[i]!;
@@ -248,9 +271,11 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
             const Vf = c.D * vd + c.L * vl + fS * vs;
             if (Vf > env.Vmax[st]!) env.Vmax[st] = Vf;
             if (Vf < env.Vmin[st]!) env.Vmin[st] = Vf;
-            if (!bestV || Math.abs(Vf) > bestV.r * Vr1 * kdMin) {
+            const bvc = bestVc[ci];
+            if (!bvc || Math.abs(Vf) > bvc.r * Vr1 * kdMin) {
               const kdv = Math.min(kdFast(vd, (c.L !== 0 ? vl : 0) + (c.S !== 0 ? IsU * vs : 0), deadOnly), kdTot);
               const rv = Math.abs(Vf) / (Vr1 * kdv);
+              if (!bvc || rv > bvc.r) bestVc[ci] = { r: rv, c, mL, mS, st, f: Vf, kd: kdv };
               if (!bestV || rv > bestV.r) bestV = { r: rv, c, mL, mS, st, f: Vf, kd: kdv };
             }
           }
@@ -265,6 +290,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
           if (Rf > 0) {
             const kd = Math.min(kdFast(rd, (c.L !== 0 ? rl : 0) + (c.S !== 0 ? IsU * rs : 0), deadOnly), kdTot);
             const r = Rf / (Qr1[j]! * kd);
+            if (r > bestQc[ci]!) bestQc[ci] = r;
             const b = bestBearing[j];
             if (!b || r > b.r) bestBearing[j] = { r, c, mL, mS, st: j, f: Rf, kd };
           }
@@ -548,7 +574,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
     for (const mL of masksFor(uc.has.L, f.L, nSeg)) {
       for (const mS of masksFor(uc.has.S, f.S, nSeg)) {
         const dl = sumL.defl[mL]!;
-        const ds = sumS.defl[mS]!;
+        const ds = sumSsls.defl[mS]!;
         for (let i = 0; i < nn; i++) {
           const v = f.D * D.defl[i]! + f.L * dl[i]! + f.S * IsS * ds[i]!;
           if (v > dmax[i]!) dmax[i] = v;
@@ -557,7 +583,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
         }
       }
     }
-    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * D.defl[i]! + f.L * sumL.defl[allMask]![i]! + f.S * IsS * sumS.defl[allMask]![i]!);
+    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * D.defl[i]! + f.L * sumL.defl[allMask]![i]! + f.S * IsS * sumSsls.defl[allMask]![i]!);
     deflDiagrams.push({ name: name === 'liveSnow' ? 'Live + snow (specified)' : 'Total D + L + S (specified)', max: dmax, min: dmin, allLoaded });
     const label = name === 'liveSnow' ? 'Deflection, live + snow' : 'Deflection, total';
     const slsName = name === 'liveSnow' ? `${f.L}L + ${f.S}S (SLS)` : `${f.D}D + ${f.L}L + ${f.S}S (SLS)`;
@@ -672,6 +698,12 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
       negative: bestNeg ? { value: bestNeg.f, x: stationX(bestNeg.st), at: caseRef(bestNeg.c, bestNeg.mL, bestNeg.mS) } : null,
     },
     equilibrium,
+    byCombination: combos.map((c, ci) => ({
+      name: c.name,
+      bending: KL === null ? null : (bestMc[ci]?.r ?? 0),
+      shear: bestVc[ci]?.r ?? 0,
+      bearing: Number.isFinite(bestQc[ci]!) ? bestQc[ci]! : null,
+    })),
     diagrams: {
       x: stX,
       envelope: env,

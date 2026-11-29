@@ -10,6 +10,17 @@ export function serialize(project: Project, gate: ModelGate): string {
 
 export type OpenResult = { ok: true; file: SavedFile; notice?: string } | { ok: false; error: string };
 
+/**
+ * Format 2 → 3 (M4): M3 stored joistContinuity 'simple' on every new surface, so 'simple' in an older file
+ * cannot be told apart from a real choice. It is cleared to unset (envelope), per Baher's option (a), 2026-11-29.
+ * Returns the labels of the surfaces that changed, for the notice.
+ */
+export function clearedSimpleSurfaces(project: unknown, from: number): string[] {
+  if (from >= 3) return [];
+  const els = ((project as { elements?: Record<string, unknown>[] })?.elements ?? []) as Record<string, unknown>[];
+  return els.filter((e) => e.kind === 'surface' && (e.joistContinuity === 'simple' || e.joistContinuity === undefined)).map((e) => String(e.label));
+}
+
 /** Convert an older project to the current format. Works on a copy; the input is not changed. */
 export function migrate(project: unknown, from: number): unknown {
   const p = JSON.parse(JSON.stringify(project)) as Record<string, unknown> & { elements?: Record<string, unknown>[] };
@@ -26,6 +37,12 @@ export function migrate(project: unknown, from: number): unknown {
         e.slippery = false;
         e.ridgeType = null;
       }
+    }
+  }
+  if (from < 3) {
+    for (const e of p.elements ?? []) {
+      if (e.kind === 'wall' && !('plateSpecies' in e)) e.plateSpecies = null;
+      if (e.kind === 'surface' && e.joistContinuity === 'simple') delete e.joistContinuity;
     }
   }
   return p;
@@ -50,8 +67,11 @@ export function parseFile(text: string): OpenResult {
   let project = f.project as unknown;
   if (f.schemaVersion < 1) return { ok: false, error: `This file uses an older format (${f.schemaVersion}) that this version cannot convert. Nothing was changed.` };
   if (f.schemaVersion < SCHEMA_VERSION) {
+    const cleared = clearedSimpleSurfaces(project, f.schemaVersion);
     project = migrate(project, f.schemaVersion);
     notice = `Converted from file format ${f.schemaVersion} to ${SCHEMA_VERSION}. Your original file is unchanged; save to keep the new format.`;
+    if (cleared.length)
+      notice += ` ${cleared.join(', ')} ${cleared.length === 1 ? 'was' : 'were'} simple from an older file; now envelope (the larger of simple and continuous at each support). Re-select simple if you meant it.`;
   }
   const errors = validateProject(project);
   if (errors.length) return { ok: false, error: `The file failed validation, so nothing was changed:\n• ${errors.slice(0, 8).join('\n• ')}` };

@@ -92,6 +92,8 @@ interface LoadBase {
   id: string;
   pattern: Pattern;
   label: string;
+  /** Snow only: Part 9 snow has no importance factor, at ULS or SLS (Baher Q5, 2026-11-29). Default: Is applies. */
+  noIs?: boolean;
 }
 
 /** Linearly varying line load from x1 to x2. Covers uniform, partial, triangular and trapezoidal. kN/m, downward positive. */

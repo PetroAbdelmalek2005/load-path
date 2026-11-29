@@ -1,7 +1,7 @@
 // Distribution of loads to members (LOADS_SPEC section 5, DECISIONS.md 2026-11-29).
 // Surfaces span one way. Each strip along the span is treated as simple spans between adjacent supports
 // (lever rule / strip statics), so force and moment are conserved. Overhangs act as cantilevers of the end span.
-import type { AreaLoad, Element, Load, LineLoadM, Opening, Pattern, Project, Pt, Surface, Wall } from './types';
+import { framingOf, type AreaLoad, type Element, type Load, type LineLoadM, type Opening, type Pattern, type Project, type Pt, type Surface, type Wall } from './types';
 import { dist, openingEnds, pointInPolygon, sortedLevels, type SectionTable } from './geometry';
 import { generatedLoads, type GeneratedLoad } from './generated';
 import { entry, FIRST_JOIST_OFFSET, MIN_JOISTS_SMEARED } from './loadValues';
@@ -30,6 +30,17 @@ export interface DistItem {
   view: boolean;
   /** Upward on the member. Shown as its own item, never netted against gravity loads. */
   uplift: boolean;
+  /** Snow from a Part 9 roof: no importance factor at ULS or SLS (Baher Q5, 2026-11-29). */
+  noIs?: boolean;
+  /** Envelope surfaces: which joist framing gave this item. */
+  framing?: 'simple' | 'continuous';
+}
+
+export interface DistributeOptions {
+  /** 'as-set': each surface's own setting (unset = envelope). 'simple': every surface simple (the M4 equilibrium track). */
+  framing?: 'as-set' | 'simple';
+  /** Generated self-weight. Default on. */
+  selfWeight?: { beams?: boolean; posts?: boolean };
 }
 
 export interface Totals {
@@ -54,6 +65,8 @@ export interface LoadResult {
   warnings: string[];
   needsReview: boolean;
   unverified: string[];
+  /** Envelope framing: the items are, per member, the larger of simple and continuous. The check runs on the simple items. */
+  envelope?: boolean;
 }
 
 export interface SupportInfo {
@@ -281,6 +294,36 @@ function contPoint(us: number[], u: number, P: number, out: number[]): number {
 
 const strip = (s: Surface): { line: LineFn; point: PointFn } => (s.joistContinuity === 'continuous' ? { line: contLine, point: contPoint } : { line: leverLine, point: leverPoint });
 
+/** The same surface map with one surface's joists set to simple or continuous. */
+function withFraming(surfaces: SurfMap, id: string, framing: 'simple' | 'continuous'): SurfMap {
+  const S = surfaces.get(id)!;
+  const m: SurfMap = new Map(surfaces);
+  m.set(id, { ...S, s: { ...S.s, joistContinuity: framing } });
+  return m;
+}
+
+/**
+ * Envelope of simple and continuous framing (M4, Baher 2026-11-29). Per member: the downward items of whichever
+ * framing gives the larger downward total, and the uplift items of whichever gives the larger uplift. Conservative:
+ * the sum can exceed the applied load.
+ */
+export function envelopeItems(simple: DistItem[], cont: DistItem[]): DistItem[] {
+  const force = (it: DistItem) => (it.shape === 'point' ? it.P : it.shape === 'line' ? (((it.w1 + it.w2) / 2) * (it.x2 - it.x1)) / 1000 : 0);
+  const ids = [...new Set([...simple, ...cont].map((i) => i.memberId))];
+  const out: DistItem[] = [];
+  for (const id of ids) {
+    for (const up of [false, true]) {
+      const a = simple.filter((i) => i.memberId === id && i.uplift === up && !i.view);
+      const b = cont.filter((i) => i.memberId === id && i.uplift === up && !i.view);
+      const fa = Math.abs(a.reduce((t, i) => t + force(i), 0));
+      const fb = Math.abs(b.reduce((t, i) => t + force(i), 0));
+      if (fb > fa * (1 + 1e-9)) out.push(...b.map((i) => ({ ...i, framing: 'continuous' as const })));
+      else out.push(...a.map((i) => ({ ...i, framing: 'simple' as const })));
+    }
+  }
+  return out;
+}
+
 // ---------- Exact polygon integrals (independent check) ----------
 
 /** ∫q dA, ∫q·x dA, ∫q·y dA over a polygon for q linear in plan. Exact (fan triangulation, edge-midpoint rule). */
@@ -365,7 +408,8 @@ export function loadBasis(p: Project, l: Load): string {
 
 // ---------- Main ----------
 
-export function distribute(p: Project, tables: SectionTable, density: number): Distribution {
+export function distribute(p: Project, tables: SectionTable, density: number, opts: DistributeOptions = {}): Distribution {
+  const forceSimple = opts.framing === 'simple';
   const gens = generatedLoads(p);
   const members = new Map<string, { a: Pt; b: Pt }>();
   for (const e of p.elements) if (e.kind === 'wall' || e.kind === 'beam' || e.kind === 'rafter') members.set(e.id, e);
@@ -397,10 +441,12 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     }
     if (blocked && !errors.includes(blocked) && e.role === 'roof') errors.push(blocked);
     const us = [...new Set(segs.map((g) => Math.round(g.u)))];
-    if (us.length >= 3 && (e.joistContinuity ?? 'simple') === 'simple' && !blocked) {
+    if (us.length >= 3 && (forceSimple || framingOf(e) === 'simple') && !blocked) {
       warnings.push(`${e.label}: assumes joists stop at interior supports.`);
       for (const c of continuityIncrease(e, f, segs)) warnings.push(`${e.label}: if continuous, ${c.label} would carry ${c.pct.toFixed(1)}% more (${c.cont.toFixed(2)} vs ${c.simple.toFixed(2)} kN/m per 1 kPa uniform).`);
     }
+    if (us.length >= 3 && !forceSimple && framingOf(e) === 'envelope' && !blocked)
+      warnings.push(`${e.label}: envelope framing${e.joistContinuity ? '' : ' (not chosen, so the default)'}: each support gets the larger of simple and continuous joists.`);
     const info: SurfaceInfo = {
       surfaceId: e.id,
       label: e.label,
@@ -432,10 +478,25 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     };
     results.push(res);
     if (res.blocked) continue;
+    const sid = load.shape === 'area' ? load.surfaceId : load.shape === 'moment' ? null : load.memberId ? null : load.surfaceId;
+    const S = sid ? surfaces.get(sid) : undefined;
+    const mode = !S ? null : forceSimple ? 'simple' : framingOf(S.s);
+    let envelopeCont: DistItem[] | null = null;
     try {
-      distributeOne(p, load, surfaces, res, surfaceWarned);
+      if (S && mode === 'envelope') {
+        // Simple items first (they carry the totals check), then continuous; the envelope replaces the items after the check.
+        distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned);
+        const c: LoadResult = { ...res, items: [], warnings: [] };
+        distributeOne(p, load, withFraming(surfaces, sid!, 'continuous'), c, surfaceWarned);
+        envelopeCont = c.items;
+      } else if (S && mode === 'simple' && S.s.joistContinuity !== 'simple') distributeOne(p, load, withFraming(surfaces, sid!, 'simple'), res, surfaceWarned);
+      else distributeOne(p, load, surfaces, res, surfaceWarned);
     } catch (err) {
       res.blocked = (err as Error).message;
+    }
+    if (S && !res.blocked && load.pattern === 'S' && S.s.role === 'roof' && S.s.snowCbRule === 'part9') {
+      for (const it of res.items) it.noIs = true;
+      if (envelopeCont) for (const it of envelopeCont) it.noIs = true;
     }
     if (!res.blocked) {
       res.distributed = itemTotals(res.items, members);
@@ -447,12 +508,17 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
       const momentOk = momentErr <= CHECK_TOL || (res.momentAllowance !== undefined && momentAbs <= res.momentAllowance + 1e-12);
       res.check = { ok: forceErr <= CHECK_TOL && momentOk, forceErr, momentErr, allowance: res.momentAllowanceNote };
       if (!res.check.ok) res.warnings.push(`Distribution check failed for ${load.label}: force error ${(forceErr * 100).toFixed(3)} %, moment error ${(momentErr * 100).toFixed(3)} %. Some load is not reaching a member.`);
+      if (envelopeCont) {
+        res.items = envelopeItems(res.items, envelopeCont);
+        res.envelope = true;
+        res.check.allowance = [res.check.allowance, 'envelope framing: checked on the simple items; the envelope can exceed the applied load by design'].filter(Boolean).join('; ');
+      }
     }
   }
 
   // Self-weight: members outside a surface only (beams, girders, headers, ridge beams). Never joists or rafters.
   for (const e of p.elements) {
-    if (e.kind !== 'beam') continue;
+    if (e.kind !== 'beam' || opts.selfWeight?.beams === false) continue;
     const d = tables.depths[e.section.size];
     if (!d) continue;
     const w = e.section.plies * tables.plyThickness * d * 1e-6 * density;
@@ -475,7 +541,7 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
 
   // Posts: self-weight as an axial load at the base (A × length × density).
   for (const e of p.elements) {
-    if (e.kind !== 'post') continue;
+    if (e.kind !== 'post' || opts.selfWeight?.posts === false) continue;
     const d = tables.depths[e.section.size];
     if (!d) continue;
     const len = Math.max(0, postGeometry(p, e, tables).length);

@@ -1,7 +1,7 @@
 // Building model data. All lengths in mm. Plan coordinates x (east), y (north). Elevations in mm,
 // with 0 = top of the ground-floor subfloor (DECISIONS.md 2026-11-25).
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const APP_ID = 'spanwise';
 
 export type Status = 'verified' | 'assumed';
@@ -52,6 +52,8 @@ export interface Wall extends ElementBase {
   bearing: boolean;
   /** Foundation wall: always supports the surface above it. */
   foundation: boolean;
+  /** Top plate species (key in the strength table), for the wall-side bearing check. Null = blank: that check is blocked. */
+  plateSpecies?: string | null;
 }
 
 export type BeamRole = 'beam' | 'header' | 'girder' | 'ridge';
@@ -74,6 +76,8 @@ export interface Beam extends ElementBase {
   openingId: string | null;
   /** What the beam holds up: the floor of its level, or the roof on its level (ridge beams). */
   carries: 'floor' | 'roof';
+  /** Compression edge braced (KL = 1.0). Missing = assumed braced by the framing it carries, listed as an open item. */
+  compressionEdgeBraced?: boolean;
 }
 
 export interface Post extends ElementBase {
@@ -108,9 +112,17 @@ export interface Surface extends ElementBase {
   snowCbRule: 'part4' | 'part9' | null;
   slippery: boolean;
   ridgeType: RidgeType | null;
-  /** Joists stop at interior supports (simple) or run continuous over them. Missing in older files = simple. */
-  joistContinuity?: 'simple' | 'continuous';
+  /**
+   * Joists over interior supports: stop there (simple), run continuous, or envelope (for each support, the larger of the two).
+   * Missing = not chosen: treated as envelope (M4, Baher 2026-11-29). Format 2 files stored 'simple' automatically,
+   * so opening one clears 'simple' to unset and lists the surfaces in a notice.
+   */
+  joistContinuity?: JoistContinuity;
 }
+
+export type JoistContinuity = 'simple' | 'continuous' | 'envelope';
+/** The framing actually used: the setting, or envelope when unset. */
+export const framingOf = (s: { joistContinuity?: JoistContinuity }): JoistContinuity => s.joistContinuity ?? 'envelope';
 
 export type RidgeType = 'ridge-beam' | 'ridge-board-ties' | 'ridge-board-no-ties';
 

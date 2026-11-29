@@ -26,7 +26,7 @@ export function exampleHouse(tables: SectionTable): Project {
     { x: W, y: 0 },
     { x: W, y: D },
     { x: 0, y: D },
-  ], { spanDirection: 90, joistSize: '2x10', joistSpacing: 406 });
+  ], { spanDirection: 90, joistSize: '2x10', joistSpacing: 406, joistContinuity: 'simple' });
   addBeam(p, ground.id, { x: 0, y: D / 2 }, { x: W, y: D / 2 }, tables, { elevationMode: 'flush', label: 'B1' });
   addPost(p, bsmt.id, { x: W / 3, y: D / 2 }, tables, 1);
   addPost(p, bsmt.id, { x: (2 * W) / 3, y: D / 2 }, tables, 1);
@@ -36,6 +36,6 @@ export function exampleHouse(tables: SectionTable): Project {
     { x: W, y: 0 },
     { x: W, y: D },
     { x: 0, y: D },
-  ], { pitch: 26.6, ridgeDirection: 0 });
+  ], { pitch: 26.6, ridgeDirection: 0, joistContinuity: 'simple' });
   return p;
 }

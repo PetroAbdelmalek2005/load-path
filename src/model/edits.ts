@@ -152,6 +152,7 @@ export function addWall(p: Project, levelId: string, a: Pt, b: Pt, over: Partial
     plates: d.plates,
     bearing: false,
     foundation: false,
+    plateSpecies: null,
     ...over,
     id: newId('wall'),
   };
@@ -219,7 +220,6 @@ export function addSurface(p: Project, levelId: string, role: SurfaceRole, polyg
     snowCbRule: null,
     slippery: false,
     ridgeType: null,
-    joistContinuity: 'simple',
     ...over,
     id: newId('surface'),
   };
