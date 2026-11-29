@@ -7,6 +7,7 @@ A structural design assistant for residential wood-frame houses in Ontario.
 ## Status
 
 - **Milestone 1 (engine core): done.** Beam solver, all member load shapes, combinations with pattern loading, wood checks, single-member Engine test page.
+- **Milestone 3 (loads): built.** Loads workspace, area/patch/varying/line/point/moment loads, generated floor, roof and snow loads (blank values block), templates, distribution to members by strip statics with a 0.01 % check, gable rafters, 3D load arrows.
 - **Milestone 2 (model and 3D): built.** Project and Model workspaces, levels, plan drawing with snapping and ft-in input, walls, beams, posts, openings with headers, floor and roof surfaces, 3D view with click-to-zoom, model gate, undo/redo, save and open.
 
 See `docs/PRODUCT_OUTLINE.md` for the plan.

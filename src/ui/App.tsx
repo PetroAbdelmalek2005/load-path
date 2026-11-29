@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { MemberTestPage, DISCLAIMER } from './MemberTestPage';
 import { ProjectPage } from './project/ProjectPage';
 import { ModelPage } from './model/ModelPage';
+import { LoadsPage } from './loads/LoadsPage';
 import { startAutosave, useModel, useUI } from './state';
 
 const WORKSPACES = [
   { key: 'project', label: 'Project', ready: true },
   { key: 'model', label: 'Model', ready: true },
-  { key: 'loads', label: 'Loads', ready: false, milestone: 3 },
+  { key: 'loads', label: 'Loads', ready: true },
   { key: 'analyze', label: 'Analyze', ready: false, milestone: 4 },
   { key: 'design', label: 'Design', ready: false, milestone: 5 },
   { key: 'review', label: 'Review and report', ready: false, milestone: 5 },
@@ -64,6 +65,7 @@ export function App() {
       )}
       {route === 'project' && <ProjectPage />}
       {route === 'model' && <ModelPage />}
+      {route === 'loads' && <LoadsPage />}
       {route === 'engine' && <MemberTestPage key={seed ? JSON.stringify(seed).length : 0} initial={seed ?? undefined} embedded />}
       {ws && !ws.ready && (
         <main className="placeholder">

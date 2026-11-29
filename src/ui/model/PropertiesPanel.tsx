@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { tables, useModel, useUI } from '../state';
+import { tables, useDistribution, useModel, useUI } from '../state';
 import { addOpening, sectionLabel, updateElement } from '../../model/edits';
 import { angleDeg, beamTop, beamsThrough, dist, floorJoistDepth, lengthOf, levelOf, polar, polygonArea, postGeometry } from '../../model/geometry';
 import type { Beam, Element, Opening, Post, Project, SectionRef, Surface, Wall } from '../../model/types';
@@ -159,6 +159,7 @@ export function PropertiesPanel({ readOnly }: { readOnly: boolean }) {
             </div>
             <Row k="Level" v={levelOf(project, el.levelId).name} />
             <KindFields el={el} project={project} upd={upd} bu={bu} />
+            {(el.kind === 'beam' || el.kind === 'wall' || el.kind === 'rafter') && <MemberLoads id={el.id} />}
             <label className="f" style={{ marginTop: 8 }}>
               Notes
               <textarea rows={2} value={el.notes} onChange={(e) => upd({ notes: e.target.value }, false, 'Edit notes')} />
@@ -388,5 +389,64 @@ function OpeningFields({ o, project, upd, bu }: { o: Opening; project: Project; 
       <Row k="Wall" v={wall ? `${wall.label} (${m3(lengthOf(wall))})` : 'missing'} />
       <Row k="Header" v={header ? `${header.label}: ${sectionLabel(header.section)}, ${header.status}` : 'none (deleted)'} />
     </>
+  );
+}
+
+const METHOD: Record<string, string> = {
+  'strip-statics': 'tributary strip (lever rule)',
+  lever: 'lever rule (assumed)',
+  'joist-points': 'point load per joist',
+  'smeared-line': 'line across joists',
+  'parallel-line': 'line parallel to joists',
+  direct: 'applied on this member',
+  'self-weight': 'self-weight (generated)',
+  'typical-rafter': 'typical rafter: q × spacing',
+};
+
+/** Every load on a member, with where it came from. */
+function MemberLoads({ id }: { id: string }) {
+  const d = useDistribution();
+  const project = useModel((s) => s.project);
+  const items = d.byMember.get(id) ?? [];
+  const f = (v: number, n = 3) => (Math.round(v * 10 ** n) / 10 ** n).toString();
+  return (
+    <div style={{ marginTop: 8 }} data-testid="member-loads">
+      <h3>Loads on this member ({items.length})</h3>
+      {items.length === 0 ? (
+        <p className="muted small">None yet. Add loads in the Loads workspace.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="small">
+            <thead>
+              <tr>
+                <th></th>
+                <th>Value</th>
+                <th>Where (m)</th>
+                <th>From</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((it, i) => {
+                const sf = it.surfaceId ? project.elements.find((e) => e.id === it.surfaceId)?.label : null;
+                return (
+                  <tr key={i}>
+                    <td>
+                      <span className={`tag ${it.pattern}`}>{it.pattern}</span>
+                    </td>
+                    <td>{it.shape === 'line' ? `${f(it.w1)}${Math.abs(it.w2 - it.w1) > 1e-9 ? `→${f(it.w2)}` : ''} kN/m` : it.shape === 'point' ? `${f(it.P)} kN` : `${f(it.M)} kN·m`}</td>
+                    <td>{it.shape === 'line' ? `${f(it.x1 / 1000)}–${f(it.x2 / 1000)}` : f(it.x / 1000)}</td>
+                    <td>
+                      {it.loadLabel}
+                      {sf ? ` on ${sf}` : ''} <span className="muted">· {METHOD[it.method]}</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted small">Specified loads. Snow before Is. Reactions passing down from members above arrive in Milestone 4.</p>
+    </div>
   );
 }

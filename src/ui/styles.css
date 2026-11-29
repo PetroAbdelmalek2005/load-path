@@ -203,3 +203,19 @@ fieldset.plain { border: none; padding: 0; margin: 0; min-width: 0; }
 textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px; width: 100%; }
 ul.items, ol.history { margin: 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .rafter { stroke: var(--el-existing); stroke-width: 1.2; }
+/* ---------- Loads (Milestone 3) ---------- */
+:root { --load-D: #6b7280; --load-L: #2f6fd6; --load-S: #1aa3b8; }
+.ld { stroke-width: 2; }
+.ld-D { stroke: var(--load-D); fill: color-mix(in srgb, var(--load-D) 18%, transparent); }
+.ld-L { stroke: var(--load-L); fill: color-mix(in srgb, var(--load-L) 18%, transparent); }
+.ld-S { stroke: var(--load-S); fill: color-mix(in srgb, var(--load-S) 18%, transparent); }
+.ld.patch { stroke-dasharray: 6 3; }
+.ld.lline { stroke-width: 4; fill: none; stroke-linecap: round; }
+.ld.vary, .ld.lmoment { fill: none; stroke-width: 2; }
+.ld.sel { stroke: #f0a020 !important; }
+.blocked { color: var(--fail); }
+.sourced { border-bottom: 1px dashed var(--line); padding-bottom: 6px; margin-bottom: 6px; }
+.loadlist { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow: auto; }
+.loadlist li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.loadlist li.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.pat { font-size: 12px; }

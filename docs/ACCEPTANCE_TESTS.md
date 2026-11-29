@@ -86,3 +86,29 @@ Approved by Baher 2026-11-25.
 **M2-K. Post length.** Moving the beam above a post updates the post's length automatically.
 
 **M2-L. Bare numbers.** A bare number uses the project's bare-number unit. The converted value appears before it is accepted.
+
+## Milestone 3: loads
+
+Approved by Baher 2026-11-29. Values marked TEST DATA are not real code values.
+
+**M3-A. Test M floor.** 4.0 × 3.6 m, joists spanning 2.0 m each way to a centre beam. D 0.5 kPa, L 1.9 kPa. Beam: D 1.0 kN/m, L 3.8 kN/m. End walls: D 0.5 kN/m, L 1.9 kN/m. The two walls parallel to the joists get 0 kN/m from the area load. Total D on members = 7.2 kN.
+
+**M3-B. Patch load.** 2 × 2 m patch at x 0.5–2.5 m, y 1.0–3.0 m, 1.0 kPa (4.0 kN) on the Test M floor. Each member's partial line load from y 1.0 to 3.0 m: wall A 0.5625 kN/m, beam 1.375 kN/m, wall C 0.0625 kN/m.
+
+**M3-C. Varying load.** q from 1.0 kPa at x = 0 to 3.0 kPa at x = 4 m on the Test M floor. Total 28.8 kN, resultant at x = 2.333 m. Wall A 1.333, beam 4.0, wall C 2.667 kN/m.
+
+**M3-D. Point load on a surface.** P = 10 kN at 0.3 m from member A, members 1.2 m apart: A = 7.5 kN, B = 2.5 kN. Directly on member A: A = 10 kN, B = 0.
+
+**M3-E. Slope conversion.** 1.0 kPa on the slope at 6/12 = 1.118 kPa on horizontal projection.
+
+**M3-F. Snow (TEST DATA).** Ss 2.0, Sr 0.4, Cb 0.8, Cw = Ca = 1.0, slope 45°. Non-slippery (30° to 70°): Cs 0.625, S 1.4 kPa. Slippery (TEST DATA 15° to 60°): Cs 1/3, S 0.9333 kPa. A blank input blocks the result.
+
+**M3-G. Totals and moment.** For every distributed load and type, the total and the resultant moment about one point match the applied load within 0.01 %. Runs automatically.
+
+**M3-H. Templates.** A template stores its inputs as its source and creates no load without the engineer's weights.
+
+**M3-I. Load highlight.** Clicking a load in 3D highlights every member it reaches.
+
+**M3-J. Non-bearing wall.** A non-bearing wall under a surface gets no load and triggers the warning.
+
+**M3-K. Self-weight once.** No member gets self-weight twice; joists and rafters get none.

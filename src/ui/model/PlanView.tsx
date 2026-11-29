@@ -3,7 +3,9 @@ import { modelStore, tables, useActiveLevelId, useModel, useUI, type Tool } from
 import { addBeam, addPost, addSurface, addWall, deleteElement, moveElement, moveEndpoint } from '../../model/edits';
 import { angleDeg, dist, lengthOf, nearestOnSegment, offsetSegment, openingEnds, pointInPolygon, polar, snapPoint, sortedLevels, type Snap } from '../../model/geometry';
 import { parseLength } from '../../model/units';
-import type { Element, Project, Pt, Wall } from '../../model/types';
+import type { Element, Load, Project, Pt, Surface, Wall } from '../../model/types';
+import { newId } from '../../model/edits';
+import { loadBasis } from '../../model/distribute';
 
 interface ViewTf {
   cx: number;
@@ -31,11 +33,15 @@ function fitView(p: Project, levelId: string, W: number, H: number): ViewTf {
 
 const COLORS: Record<string, string> = { existing: 'var(--el-existing)', new: 'var(--el-new)', remove: 'var(--el-remove)' };
 
-export function PlanView({ readOnly }: { readOnly: boolean }) {
+export function PlanView({ readOnly, mode = 'model' }: { readOnly: boolean; mode?: 'model' | 'loads' }) {
   const project = useModel((s) => s.project);
   const apply = useModel((s) => s.apply);
   const levelId = useActiveLevelId();
-  const { tool, selectedId, ortho, wallRef, set } = useUI();
+  const ui = useUI();
+  const { selectedId, ortho, wallRef, set, loadTool, loadPattern, selectedLoadId, showPatterns } = ui;
+  // In the Loads workspace, patches draw like a polygon and lines like a two-point member; nothing in the model moves.
+  const tool: Tool = mode === 'loads' ? (loadTool === 'patch' ? 'floor' : loadTool === 'line' ? 'beam' : 'select') : ui.tool;
+  const [arrowStart, setArrowStart] = useState<Pt | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ W: 800, H: 560 });
   const [tf, setTf] = useState<ViewTf | null>(null);
@@ -125,6 +131,104 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     return null;
   };
 
+  // ---------- Loads ----------
+
+  const surfaceAt = (q: Pt) => els.find((e): e is Surface => e.kind === 'surface' && pointInPolygon(q, e.polygon)) ?? null;
+  const memberAt = (q: Pt): (Element & { a: Pt; b: Pt }) | null => {
+    const tol = Math.max(HIT_PX / view.scale, 1);
+    let best: { e: Element & { a: Pt; b: Pt }; d: number } | null = null;
+    for (const e of els) {
+      if (e.kind !== 'beam' && e.kind !== 'wall' && e.kind !== 'rafter') continue;
+      const d = dist(q, nearestOnSegment(q, e.a, e.b).pt);
+      if (d <= tol && (!best || d < best.d)) best = { e, d };
+    }
+    return best?.e ?? null;
+  };
+  const along = (m: { a: Pt; b: Pt }, q: Pt) => Math.round(nearestOnSegment(q, m.a, m.b).t * lengthOf(m));
+  const newLoad = (fields: Record<string, unknown>, what: string) => {
+    const base = { id: newId('load'), levelId, pattern: loadPattern, label: `${what} ${loadPattern}`, status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null };
+    const l = { ...base, ...fields } as Load;
+    l.reviewedBasis = loadBasis(project, l);
+    apply(`Add ${what.toLowerCase()} load`, (d) => void d.loads.push(l), { geometry: false });
+    set({ selectedLoadId: l.id, selectedId: null });
+    setMsg(null);
+  };
+  const addLineLoad = (a: Pt, b: Pt) => {
+    const ma = memberAt(a);
+    const mb = memberAt(b);
+    if (ma && mb && ma.id === mb.id) {
+      const x1 = along(ma, a);
+      const x2 = along(ma, b);
+      newLoad({ shape: 'line', memberId: ma.id, surfaceId: null, a: null, b: null, x1: Math.min(x1, x2), x2: Math.max(x1, x2), w1: null, w2: null, parallel: null, across: 'joist-points' }, `Line on ${ma.label}`);
+      return;
+    }
+    const surf = surfaceAt({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    if (!surf) return setMsg('Draw the line on a member (both ends on it) or on a floor or roof surface.');
+    newLoad({ shape: 'line', memberId: null, surfaceId: surf.id, a: { ...a }, b: { ...b }, x1: 0, x2: 0, w1: null, w2: null, parallel: null, across: 'joist-points' }, 'Line');
+  };
+  const loadClick = (w: Pt, sx: number, sy: number) => {
+    const s = doSnap(w);
+    if (loadTool === 'area') {
+      const surf = surfaceAt(w);
+      if (!surf) return setMsg('Click inside a floor or roof surface.');
+      newLoad({ shape: 'area', surfaceId: surf.id, polygon: null, q1: null, q2: null, varyDirection: null }, `Area on ${surf.label}`);
+    } else if (loadTool === 'point') {
+      const m = memberAt(s.pt);
+      if (m) newLoad({ shape: 'point', memberId: m.id, surfaceId: null, at: null, x: along(m, s.pt), P: null }, `Point on ${m.label}`);
+      else {
+        const surf = surfaceAt(s.pt);
+        if (!surf) return setMsg('Click on a member or inside a surface.');
+        newLoad({ shape: 'point', memberId: null, surfaceId: surf.id, at: { ...s.pt }, x: 0, P: null }, 'Point');
+      }
+    } else if (loadTool === 'moment') {
+      const m = memberAt(s.pt);
+      if (!m || m.kind === 'wall') return setMsg('Click on a beam to place a point moment.');
+      newLoad({ shape: 'moment', memberId: m.id, x: along(m, s.pt), M: null }, `Moment on ${m.label}`);
+    } else if (loadTool === 'arrow') {
+      const sel = project.loads.find((l) => l.id === selectedLoadId);
+      if (!sel || sel.shape !== 'area') return setMsg('Select an area load first, then draw its direction from the q1 side to the q2 side.');
+      if (!arrowStart) {
+        setArrowStart(s.pt);
+        return;
+      }
+      const deg = Math.round(angleDeg(arrowStart, s.pt) * 100) / 100;
+      apply('Set load direction', (d) => {
+        const l = d.loads.find((x) => x.id === sel.id);
+        if (l && l.shape === 'area') l.varyDirection = deg;
+      }, { geometry: false });
+      setArrowStart(null);
+      set({ loadTool: 'select' });
+    } else {
+      const hit = loadHit(sx, sy);
+      set({ selectedLoadId: hit, selectedId: hit ? null : (hitTest(sx, sy)?.id ?? null) });
+    }
+  };
+  const levelLoads = shown.loads.filter((l) => l.levelId === levelId && showPatterns[l.pattern]);
+  const loadHit = (sx: number, sy: number): string | null => {
+    const w = toW(sx, sy);
+    const tol = 8 / view.scale;
+    for (const l of levelLoads) {
+      if (l.shape === 'point') {
+        const at = l.at ?? memberPoint(l.memberId, l.x);
+        if (at && dist(at, w) <= tol) return l.id;
+      } else if (l.shape === 'moment') {
+        const at = memberPoint(l.memberId, l.x);
+        if (at && dist(at, w) <= tol) return l.id;
+      } else if (l.shape === 'line') {
+        const ends = l.a && l.b ? { a: l.a, b: l.b } : l.memberId ? { a: memberPoint(l.memberId, l.x1)!, b: memberPoint(l.memberId, l.x2)! } : null;
+        if (ends && ends.a && ends.b && dist(w, nearestOnSegment(w, ends.a, ends.b).pt) <= tol) return l.id;
+      }
+    }
+    for (const l of levelLoads) if (l.shape === 'area' && l.polygon && pointInPolygon(w, l.polygon)) return l.id;
+    return null;
+  };
+  const memberPoint = (id: string | null, x: number): Pt | null => {
+    const m = id ? (shown.elements.find((e) => e.id === id) as { a?: Pt; b?: Pt } | undefined) : undefined;
+    if (!m?.a || !m.b) return null;
+    const L = dist(m.a, m.b) || 1;
+    return { x: m.a.x + ((m.b.x - m.a.x) * x) / L, y: m.a.y + ((m.b.y - m.a.y) * x) / L };
+  };
+
   // ---------- Placing points ----------
 
   const placeLinePoint = (pt: Pt) => {
@@ -135,6 +239,12 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     }
     const a = chain[chain.length - 1]!;
     if (dist(a, pt) < 1) return;
+    if (mode === 'loads') {
+      addLineLoad(a, pt);
+      setChain([]);
+      setTyped('');
+      return;
+    }
     if (kind === 'wall') {
       const off = wallRef === 'centre' ? 0 : (project.defaults.wallThickness / 2) * (wallRef === 'left' ? -1 : 1);
       const seg = off ? offsetSegment(a, pt, off) : { a, b: pt };
@@ -152,6 +262,14 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
   };
   const finishPoly = () => {
     if (chain.length < 3) return setMsg('A surface needs at least three corners.');
+    if (mode === 'loads') {
+      const c = chain.reduce((acc, q) => ({ x: acc.x + q.x / chain.length, y: acc.y + q.y / chain.length }), { x: 0, y: 0 });
+      const surf = surfaceAt(c);
+      if (!surf) return setMsg('Draw the patch on a floor or roof surface of this level.');
+      newLoad({ shape: 'area', surfaceId: surf.id, polygon: chain.map((q) => ({ ...q })), q1: null, q2: null, varyDirection: null }, 'Patch');
+      setChain([]);
+      return;
+    }
     const role = tool === 'roof' ? 'roof' : 'floor';
     apply(role === 'roof' ? 'Add roof surface' : 'Add floor surface', (d) => void addSurface(d, levelId, role, chain));
     setChain([]);
@@ -236,6 +354,11 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     const w = toW(sx, sy);
     svgRef.current?.setPointerCapture?.(e.pointerId);
     if (e.button === 1 || e.button === 2 || readOnly) {
+      setDrag({ kind: 'pan', start: w, last: w, screen0: { x: sx, y: sy }, moved: false });
+      return;
+    }
+    if (mode === 'loads' && tool === 'select') {
+      loadClick(w, sx, sy);
       setDrag({ kind: 'pan', start: w, last: w, screen0: { x: sx, y: sy }, moved: false });
       return;
     }
@@ -440,6 +563,53 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     return null;
   };
 
+  const renderLoads = () =>
+    levelLoads.map((l) => {
+      const sel = l.id === selectedLoadId;
+      const cls = `ld ld-${l.pattern} ${sel ? 'sel' : ''}`;
+      if (l.shape === 'area') {
+        if (!l.polygon) return null;
+        const c = l.polygon.reduce((acc, q) => ({ x: acc.x + q.x / l.polygon!.length, y: acc.y + q.y / l.polygon!.length }), { x: 0, y: 0 });
+        return (
+          <g key={l.id} data-load={l.id}>
+            <polygon points={poly(l.polygon)} className={`${cls} patch`} />
+            {l.varyDirection !== null && (() => {
+              const a = toS(polar(c, -500, l.varyDirection));
+              const b = toS(polar(c, 500, l.varyDirection));
+              return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={`${cls} vary`} markerEnd="url(#arrow)" />;
+            })()}
+            <text x={toS(c).x} y={toS(c).y} className="lbl" textAnchor="middle">
+              {l.label} {l.q1 === null ? '(blank)' : `${l.q1}${l.q2 !== null ? `→${l.q2}` : ''} kPa`}
+            </text>
+          </g>
+        );
+      }
+      if (l.shape === 'line') {
+        const a = l.a ?? memberPoint(l.memberId, l.x1);
+        const b = l.b ?? memberPoint(l.memberId, l.x2);
+        if (!a || !b) return null;
+        return (
+          <g key={l.id} data-load={l.id}>
+            <line x1={toS(a).x} y1={toS(a).y} x2={toS(b).x} y2={toS(b).y} className={`${cls} lline`} />
+            <text x={(toS(a).x + toS(b).x) / 2} y={(toS(a).y + toS(b).y) / 2 - 8} className="lbl" textAnchor="middle">
+              {l.w1 === null ? `${l.label} (blank)` : `${l.label} ${l.w1}${l.w2 !== l.w1 ? `→${l.w2}` : ''} kN/m`}
+            </text>
+          </g>
+        );
+      }
+      const at = l.shape === 'point' ? (l.at ?? memberPoint(l.memberId, l.x)) : memberPoint(l.memberId, l.x);
+      if (!at) return null;
+      const s0 = toS(at);
+      return (
+        <g key={l.id} data-load={l.id}>
+          {l.shape === 'point' ? <circle cx={s0.x} cy={s0.y} r={7} className={`${cls} lpoint`} /> : <path d={`M ${s0.x - 8} ${s0.y} A 8 8 0 1 1 ${s0.x} ${s0.y + 8}`} className={`${cls} lmoment`} markerEnd="url(#arrow)" />}
+          <text x={s0.x + 10} y={s0.y - 8} className="lbl">
+            {l.shape === 'point' ? (l.P === null ? `${l.label} (blank)` : `${l.P} kN`) : l.M === null ? `${l.label} (blank)` : `${l.M} kN·m`}
+          </text>
+        </g>
+      );
+    });
+
   const order = (e: Element) => ({ surface: 0, wall: 1, opening: 2, rafter: 3, beam: 4, post: 5 })[e.kind];
   const sortedEls = [...els].sort((a, b) => order(a) - order(b));
 
@@ -489,6 +659,7 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
         })()}
         <g opacity={0.35}>{ghost.map((e) => renderEl(e, true))}</g>
         {sortedEls.map((e) => renderEl(e, false))}
+        {mode === 'loads' && renderLoads()}
         {selEl && (selEl.kind === 'wall' || selEl.kind === 'beam') && tool === 'select' && !readOnly && (
           <>
             {(['a', 'b'] as const).map((k) => (
@@ -510,7 +681,7 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
         )}
       </svg>
       <div className="plan-status small">
-        <span>{hint[tool]}</span>
+        <span>{mode === 'loads' ? 'Scroll to zoom; drag empty space to pan. Delete removes the selected load.' : hint[tool]}</span>
         {cursor && (
           <span className="muted">
             x = {(cursor.x / 1000).toFixed(3)} m, y = {(cursor.y / 1000).toFixed(3)} m{snap && snap.kind !== 'none' ? ` · snap: ${snap.kind}` : ''}

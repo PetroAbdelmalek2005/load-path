@@ -5,6 +5,17 @@ import { createModelStore, type ModelState } from '../model/store';
 import { autosave, loadAutosave, parseFile, serialize } from '../model/persist';
 import { sectionTables } from '../model/codeValues';
 import type { MemberForm } from '../model/memberForm';
+import { distribute, type Distribution } from '../model/distribute';
+import { buildCodeValues } from '../model/codeValues';
+import { useMemo } from 'react';
+
+const density = buildCodeValues().woodDensity.value;
+
+/** Load distribution for the current model, recalculated when the project changes. */
+export function useDistribution(): Distribution {
+  const project = useModel((s) => s.project);
+  return useMemo(() => distribute(project, tables, density), [project]);
+}
 
 export const tables = sectionTables();
 export const modelStore = createModelStore();
@@ -14,6 +25,7 @@ export function useModel<T>(sel: (s: ModelState) => T): T {
 }
 
 export type Tool = 'select' | 'wall' | 'beam' | 'post' | 'floor' | 'roof' | 'opening';
+export type LoadTool = 'select' | 'area' | 'patch' | 'line' | 'point' | 'moment' | 'arrow';
 export type WallRef = 'centre' | 'left' | 'right';
 
 interface UIState {
@@ -26,6 +38,10 @@ interface UIState {
   hiddenLevels: string[];
   engineSeed: MemberForm | null;
   notice: string | null;
+  loadTool: LoadTool;
+  loadPattern: 'D' | 'L' | 'S';
+  selectedLoadId: string | null;
+  showPatterns: { D: boolean; L: boolean; S: boolean };
   set: (p: Partial<UIState>) => void;
 }
 
@@ -39,6 +55,10 @@ export const useUI = create<UIState>((set) => ({
   hiddenLevels: [],
   engineSeed: null,
   notice: null,
+  loadTool: 'select',
+  loadPattern: 'D',
+  selectedLoadId: null,
+  showPatterns: { D: true, L: true, S: true },
   set: (p) => set(p),
 }));
 
