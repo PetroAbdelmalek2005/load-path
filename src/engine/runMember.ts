@@ -170,6 +170,9 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const sumS = buildMaskSums(uc.S, uc.totals.S, nn, nSup);
   const ucSls = hasNoIs ? solveUnitCases(mesh, loads.filter((l) => l.pattern === 'S').map((l) => (l.noIs ? scaleLoad(l, 1 / IsS) : l))) : null;
   const sumSsls = ucSls ? buildMaskSums(ucSls.S, ucSls.totals.S, nn, nSup) : sumS;
+  const hasLsls = loads.some((l) => l.pattern === 'L' && l.slsScale !== undefined && l.slsScale !== 1);
+  const ucLsls = hasLsls ? solveUnitCases(mesh, loads.filter((l) => l.pattern === 'L').map((l) => (l.slsScale !== undefined ? scaleLoad(l, l.slsScale) : l))) : null;
+  const sumLsls = ucLsls ? buildMaskSums(ucLsls.L, ucLsls.totals.L, nn, nSup) : sumL;
   const allMask = (1 << nSeg) - 1;
 
   const equilibrium = [
@@ -573,7 +576,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
     const dmin = new Array<number>(nn).fill(Infinity);
     for (const mL of masksFor(uc.has.L, f.L, nSeg)) {
       for (const mS of masksFor(uc.has.S, f.S, nSeg)) {
-        const dl = sumL.defl[mL]!;
+        const dl = sumLsls.defl[mL]!;
         const ds = sumSsls.defl[mS]!;
         for (let i = 0; i < nn; i++) {
           const v = f.D * D.defl[i]! + f.L * dl[i]! + f.S * IsS * ds[i]!;
@@ -583,7 +586,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
         }
       }
     }
-    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * D.defl[i]! + f.L * sumL.defl[allMask]![i]! + f.S * IsS * sumSsls.defl[allMask]![i]!);
+    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * D.defl[i]! + f.L * sumLsls.defl[allMask]![i]! + f.S * IsS * sumSsls.defl[allMask]![i]!);
     deflDiagrams.push({ name: name === 'liveSnow' ? 'Live + snow (specified)' : 'Total D + L + S (specified)', max: dmax, min: dmin, allLoaded });
     const label = name === 'liveSnow' ? 'Deflection, live + snow' : 'Deflection, total';
     const slsName = name === 'liveSnow' ? `${f.L}L + ${f.S}S (SLS)` : `${f.D}D + ${f.L}L + ${f.S}S (SLS)`;

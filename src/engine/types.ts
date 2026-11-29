@@ -94,6 +94,8 @@ interface LoadBase {
   label: string;
   /** Snow only: Part 9 snow has no importance factor, at ULS or SLS (Baher Q5, 2026-11-29). Default: Is applies. */
   noIs?: boolean;
+  /** Live only: deflection (SLS) uses this × the load. A Part 4 deck where snow governs (S·Is(SLS) vs S·Is(ULS)). Default 1. */
+  slsScale?: number;
 }
 
 /** Linearly varying line load from x1 to x2. Covers uniform, partial, triangular and trapezoidal. kN/m, downward positive. */

@@ -32,6 +32,8 @@ export interface DistItem {
   uplift: boolean;
   /** Snow from a Part 9 roof: no importance factor at ULS or SLS (Baher Q5, 2026-11-29). */
   noIs?: boolean;
+  /** Deck live load from snow: the SLS value is this × the ULS value (see generated.ts). */
+  slsScale?: number;
   /** Envelope surfaces: which joist framing gave this item. */
   framing?: 'simple' | 'continuous';
 }
@@ -524,6 +526,11 @@ export function distribute(p: Project, tables: SectionTable, density: number, op
       else distributeOne(p, load, surfaces, res, surfaceWarned, split);
     } catch (err) {
       res.blocked = (err as Error).message;
+    }
+    if (gen?.notes?.length) res.warnings.push(...gen.notes);
+    if (!res.blocked && gen?.slsScale !== undefined && gen.slsScale !== 1) {
+      for (const it of res.items) it.slsScale = gen.slsScale;
+      if (envelopeCont) for (const it of envelopeCont) it.slsScale = gen.slsScale;
     }
     if (S && !res.blocked && load.pattern === 'S' && S.s.role === 'roof' && S.s.snowCbRule === 'part9') {
       for (const it of res.items) it.noIs = true;

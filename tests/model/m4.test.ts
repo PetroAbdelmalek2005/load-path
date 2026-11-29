@@ -8,6 +8,7 @@ import { sectionTables, buildCodeValues } from '../../src/model/codeValues';
 import { exampleHouse } from '../../src/model/sample';
 import { parseFile } from '../../src/model/persist';
 import { snowPart9 } from '../../src/engine/snow';
+import { generatedLoads, roofWidth } from '../../src/model/generated';
 import { runMember } from '../../src/engine/runMember';
 import { member, sup, udl } from '../helpers';
 import type { AreaLoad, LineLoadM, Project, Pt } from '../../src/model/types';
@@ -474,6 +475,45 @@ describe('Ratios per combination (member panel)', () => {
     expect(r.byCombination.length).toBe(cv.combinations.value.length);
     const max = Math.max(...r.byCombination.map((c) => c.bending!));
     near(max, r.checks.bending.ratio!, 1e-12);
+  });
+});
+
+describe('Part 9 roof width: the whole connected roof (Baher, 2026-11-29)', () => {
+  it('two touching 3 m roofs are one 6 m roof: Cb 0.55, no note', () => {
+    const p = newProject();
+    p.loadSettings.municipality = 'Mississauga';
+    const r1 = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 10000, 3000), { pitch: 20, ridgeDirection: 0, snowCbRule: 'part9' });
+    addSurface(p, p.levels[0]!.id, 'roof', rect(0, 3000, 10000, 3000), { pitch: 20, ridgeDirection: 0, snowCbRule: 'part9' });
+    near(roofWidth(r1, p), 6.0);
+    const g = generatedLoads(p).find((x) => x.load.id === `gen:${r1.id}:S`)!;
+    near(g.load.q1!, 0.55 * 1.1 + 0.4);
+    expect(g.notes).toEqual([]);
+  });
+  it('a lone 4.0 m roof uses Cb 0.45 and says "confirm roof width"', () => {
+    const p = newProject();
+    p.loadSettings.municipality = 'Mississauga';
+    const r = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 10000, 4000), { pitch: 20, ridgeDirection: 0, snowCbRule: 'part9' });
+    const g = generatedLoads(p).find((x) => x.load.id === `gen:${r.id}:S`)!;
+    expect(g.notes![0]).toMatch(/Cb 0.45 used: confirm roof width/);
+  });
+});
+
+describe('Deck live load at SLS (Baher, 2026-11-29)', () => {
+  it('Part 4 deck where snow governs: ULS 6.0 kPa (S·Is), SLS 5.4 kPa (S·Is(SLS)); Part 9 deck: one value', () => {
+    const p = newProject();
+    p.loadSettings.climateOverride = { Ss: td(7.0), Sr: td(0.4) }; // TEST DATA: S = 0.8 × 7.0 + 0.4 = 6.0 kPa
+    const d4 = addSurface(p, p.levels[0]!.id, 'floor', rect(0, 0, 6000, 5000), { occupancy: 'deckPart4' });
+    const d9 = addSurface(p, p.levels[0]!.id, 'floor', rect(8000, 0, 6000, 5000), { occupancy: 'deckPart9' });
+    const g4 = generatedLoads(p).find((x) => x.load.id === `gen:${d4.id}:L`)!;
+    near(g4.load.q1!, 6.0);
+    near(g4.slsScale!, cv.IsSLS.value);
+    const g9 = generatedLoads(p).find((x) => x.load.id === `gen:${d9.id}:L`)!;
+    expect(g9.slsScale ?? 1).toBe(1);
+  });
+  it('the engine scales live deflection by slsScale and leaves strength alone', () => {
+    const mk = (k?: number) => runMember(member(4, [sup('A', 0), sup('B', 4)], [{ ...udl('L', 2, 0, 4), ...(k ? { slsScale: k } : {}) }], { includeSelfWeight: false }), cv);
+    near(mk(0.9).checks.deflectionLiveSnow[0]!.demand!.value / mk().checks.deflectionLiveSnow[0]!.demand!.value, 0.9, 1e-9);
+    near(mk(0.9).checks.bending.demand!.value, mk().checks.bending.demand!.value, 1e-12);
   });
 });
 

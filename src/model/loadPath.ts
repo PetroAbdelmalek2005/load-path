@@ -44,6 +44,8 @@ export interface PathItem {
   P: number; // kN, down positive
   M: number; // kN·m
   noIs: boolean;
+  /** Deck live load from snow: SLS = slsScale × this value. */
+  slsScale?: number;
   /** The load this came from (load id, or self-weight id). */
   sourceId: string;
   chain: Hop[];
@@ -610,6 +612,7 @@ function fromDist(it: DistItem, src: Hop): PathItem {
     P: it.P,
     M: it.M,
     noIs: !!it.noIs,
+    ...(it.slsScale !== undefined ? { slsScale: it.slsScale } : {}),
     sourceId: it.loadId,
     chain: [src],
     uplift: it.uplift,
@@ -790,7 +793,7 @@ function deliverX(p: Project, s: BeamSup, bm: Beam): number {
 }
 
 function toMemberLoad(it: PathItem, i: number): MemberLoad {
-  const base = { id: `i${i}`, pattern: it.pattern, label: it.chain.map((h) => h.label).join(' → '), noIs: it.noIs };
+  const base = { id: `i${i}`, pattern: it.pattern, label: it.chain.map((h) => h.label).join(' → '), noIs: it.noIs, ...(it.slsScale !== undefined ? { slsScale: it.slsScale } : {}) };
   if (it.shape === 'line') return { ...base, shape: 'line', x1: it.x1 / 1000, x2: it.x2 / 1000, w1: it.w1, w2: it.w2 };
   if (it.shape === 'point') return { ...base, shape: 'point', x: it.x / 1000, P: it.P };
   return { ...base, shape: 'moment', x: it.x / 1000, M: it.M };
