@@ -219,3 +219,11 @@ ul.items, ol.history { margin: 0; padding-left: 18px; max-height: 220px; overflo
 .loadlist li { padding: 5px 0; border-bottom: 1px solid var(--line); }
 .loadlist li.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .pat { font-size: 12px; }
+/* ---------- Analyze (Milestone 4) ---------- */
+.badge.close { color: var(--warn); border-color: var(--warn); margin-left: 4px; }
+.model-grid.ana { grid-template-columns: minmax(0, 1fr) 380px; }
+@media (max-width: 1100px) { .model-grid.ana { grid-template-columns: minmax(0, 1fr); } }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: middle; margin: 0 4px 0 8px; }
+.swatch.g { background: #2f9e5b; } .swatch.a { background: #d89b1a; } .swatch.r { background: #d64545; } .swatch.n { background: #9aa4b2; }
+tr.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.chainlist { max-height: 280px; }

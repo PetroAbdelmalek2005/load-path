@@ -17,16 +17,26 @@ export const DISCLAIMER = 'Not for construction until reviewed and sealed by a l
 const fmt = (v: number, d = 2) => (Number.isFinite(v) ? v.toFixed(d) : '—');
 const num = (s: string): number => (s.trim() === '' ? NaN : Number(s));
 const optNum = (s: string): number | null => (s.trim() === '' ? null : Number(s));
-const ratioClass = (r: number) => (r < 0.8 ? 'g' : r <= 1.0 ? 'a' : 'r');
+export const ratioClass = (r: number) => (r < 0.8 ? 'g' : r <= 1.0 ? 'a' : 'r');
+/** Ratio with 3 decimals and a "close to limit" marker for 0.95 to 1.05 (Baher, M4 item 10). */
+export function Ratio({ r }: { r: number | null }) {
+  if (r === null || !Number.isFinite(r)) return <span className="muted">—</span>;
+  return (
+    <span className={`ratio ${ratioClass(r)}`}>
+      {r.toFixed(3)}
+      {r >= 0.95 && r <= 1.05 && <span className="badge close" title="Ratio between 0.95 and 1.05">CLOSE TO LIMIT</span>}
+    </span>
+  );
+}
 
-function caseText(c: CaseRef): string {
+export function caseText(c: CaseRef): string {
   const parts = [c.combination];
   if (c.liveSpans.length) parts.push(`live on span${c.liveSpans.length > 1 ? 's' : ''} ${c.liveSpans.join(', ')}`);
   if (c.snowSpans.length) parts.push(`snow on span${c.snowSpans.length > 1 ? 's' : ''} ${c.snowSpans.join(', ')}`);
   return parts.join(', ');
 }
 
-function Unverified({ keys }: { keys: string[] }) {
+export function Unverified({ keys }: { keys: string[] }) {
   if (!keys.length) return null;
   return (
     <span className="badge unv" title={`Depends on unverified code values:\n${keys.join('\n')}`}>
@@ -35,7 +45,7 @@ function Unverified({ keys }: { keys: string[] }) {
   );
 }
 
-function TraceBlock({ t }: { t: Traced }) {
+export function TraceBlock({ t }: { t: Traced }) {
   return (
     <div style={{ marginTop: 8 }}>
       <div>
@@ -64,13 +74,13 @@ function TraceBlock({ t }: { t: Traced }) {
   );
 }
 
-function CheckCard({ c }: { c: CheckResult }) {
+export function CheckCard({ c }: { c: CheckResult }) {
   const st = c.status;
   return (
     <details className="check-d">
       <summary>
         <strong>{c.label}</strong>
-        {c.ratio !== null && <span className={`ratio ${ratioClass(c.ratio)}`}>{fmt(c.ratio, 3)}</span>}
+        {c.ratio !== null && <Ratio r={c.ratio} />}
         <span className={`badge ${st === 'pass' ? 'pass' : st === 'fail' ? 'fail' : 'refused'}`}>{st.toUpperCase()}</span>
         <Unverified keys={c.unverified} />
         {c.governing && (

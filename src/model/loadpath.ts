@@ -538,7 +538,7 @@ export function solveLoadPath(p: Project, tables: SectionTable, cv: CodeValues, 
         if (items.some((i) => i.uplift)) n.warnings.push(`${e.label} receives uplift; stress reversal is not checked.`);
         // Bearing on the wall plate under each wall support.
         n.supports.forEach((s, j) => {
-          if (s.targetKind !== 'wall') return;
+          if (s.targetKind !== 'wall' || e.role === 'header') return; // headers bear on jack studs
           const w = els.get(s.targetId) as Wall;
           const rf = n.design!.reactions[j]!.factoredMax.value;
           const kd = n.design!.checks.bearing[j]?.kd?.KD ?? 1;
@@ -569,7 +569,9 @@ export function solveLoadPath(p: Project, tables: SectionTable, cv: CodeValues, 
       // Straight down. A point from a beam or post above needs a stud pack or post in the wall.
       for (const it of items) {
         if (it.shape === 'point' && (it.via === 'beam' || it.via === 'post') && !it.uplift) {
-          const msg = `${e.label}: stud pack / post in wall required at ${(it.x / 1000).toFixed(3)} m (${it.chain[it.chain.length - 1]}).`;
+          // One item per wall and location; the source member is the last step of the chain.
+          const from = (it.chain[it.chain.length - 1] ?? '').split(' → ')[0];
+          const msg = `${e.label}: stud pack / post in wall required at ${(it.x / 1000).toFixed(3)} m (under ${from}).`;
           if (!openItems.includes(msg)) openItems.push(msg);
         }
       }
@@ -614,7 +616,7 @@ export function solveLoadPath(p: Project, tables: SectionTable, cv: CodeValues, 
   for (const n of nodes.values()) for (const er of n.errors) errors.push(er);
   for (const s of d.surfaces) for (const w of s.warnings) if (/thrust not checked|drift and sliding|Cb 0\.45 used/i.test(w) && !openItems.includes(w)) openItems.push(w);
   for (const a of anchorage) openItems.push(`Anchorage required at ${a.at}: ${a.force.toFixed(3)} kN uplift under ${a.combination}.`);
-  for (const n of nodes.values()) for (const pc of n.plateChecks) if (pc.ratio === null) openItems.push(pc.message);
+  for (const n of nodes.values()) for (const pc of n.plateChecks) if (pc.ratio === null && !openItems.includes(pc.message)) openItems.push(pc.message);
 
   const belowMap = new Map<string, string[]>();
   for (const [id, n] of nodes) belowMap.set(id, n.supports.map((s) => s.targetId));

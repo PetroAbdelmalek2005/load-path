@@ -6,6 +6,7 @@ import { autosave, loadAutosave, parseFile, serialize } from '../model/persist';
 import { sectionTables } from '../model/codeValues';
 import type { MemberForm } from '../model/memberForm';
 import { distribute, type Distribution } from '../model/distribute';
+import { solveLoadPath, type LoadPathResult } from '../model/loadpath';
 import { buildCodeValues } from '../model/codeValues';
 import { useMemo } from 'react';
 
@@ -15,6 +16,16 @@ const density = buildCodeValues().woodDensity.value;
 export function useDistribution(): Distribution {
   const project = useModel((s) => s.project);
   return useMemo(() => distribute(project, tables, density), [project]);
+}
+
+const codeValues = buildCodeValues();
+
+/** Load path for the current model (Milestone 4). Null while the model is unconfirmed (rule 5). */
+export function useLoadPath(): LoadPathResult | null {
+  const project = useModel((s) => s.project);
+  const gate = useModel((s) => s.gate);
+  const d = useDistribution();
+  return useMemo(() => (gate === 'confirmed' ? solveLoadPath(project, tables, codeValues, d) : null), [project, gate, d]);
 }
 
 export const tables = sectionTables();
@@ -42,6 +53,8 @@ interface UIState {
   loadPattern: 'D' | 'L' | 'S';
   selectedLoadId: string | null;
   showPatterns: { D: boolean; L: boolean; S: boolean };
+  /** Members and footings to highlight (load path). */
+  pathHighlight: string[] | null;
   set: (p: Partial<UIState>) => void;
 }
 
@@ -59,6 +72,7 @@ export const useUI = create<UIState>((set) => ({
   loadPattern: 'D',
   selectedLoadId: null,
   showPatterns: { D: true, L: true, S: true },
+  pathHighlight: null,
   set: (p) => set(p),
 }));
 
