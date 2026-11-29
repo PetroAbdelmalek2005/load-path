@@ -1,7 +1,7 @@
 // Building model data. All lengths in mm. Plan coordinates x (east), y (north). Elevations in mm,
 // with 0 = top of the ground-floor subfloor (DECISIONS.md 2026-11-25).
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const APP_ID = 'spanwise';
 
 export type Status = 'verified' | 'assumed';
@@ -108,9 +108,11 @@ export interface Surface extends ElementBase {
   snowCbRule: 'part4' | 'part9' | null;
   slippery: boolean;
   ridgeType: RidgeType | null;
-  /** Joists stop at interior supports (simple) or run continuous over them. Missing in older files = simple. */
-  joistContinuity?: 'simple' | 'continuous';
+  /** Joists or rafters crossing an interior support: simple, continuous, or the envelope of both. Unset = envelope. */
+  framing?: Framing;
 }
+
+export type Framing = 'simple' | 'continuous' | 'envelope';
 
 export type RidgeType = 'ridge-beam' | 'ridge-board-ties' | 'ridge-board-no-ties';
 
@@ -211,6 +213,10 @@ export interface AreaLoad extends LoadBase {
   q2: number | null;
   /** Direction in plan, degrees, from the q1 side to the q2 side. */
   varyDirection: number | null;
+  /** Deflection (SLS) value as a multiple of the strength value, e.g. deck live load ruled by snow. Default 1. */
+  slsScale?: number;
+  /** Part 9 snow: no importance factor at ULS or SLS. */
+  noImportance?: boolean;
 }
 
 export type ParallelOption = 'one-joist' | 'doubled-joist' | 'spread';

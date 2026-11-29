@@ -24,7 +24,7 @@ function testM(): { p: Project; floor: Surface; wallA: Wall; wallC: Wall; beamId
   const side1 = addWall(p, b.id, { x: 0, y: 0 }, { x: 4000, y: 0 }, { bearing: true });
   const side2 = addWall(p, b.id, { x: 0, y: 3600 }, { x: 4000, y: 3600 }, { bearing: true });
   const beam = addBeam(p, g.id, { x: 2000, y: 0 }, { x: 2000, y: 3600 }, T);
-  const floor = addSurface(p, g.id, 'floor', rect(0, 0, 4000, 3600), { spanDirection: 0, occupancy: 'dwelling' });
+  const floor = addSurface(p, g.id, 'floor', rect(0, 0, 4000, 3600), { spanDirection: 0, occupancy: 'dwelling', framing: 'simple' });
   p.loadSettings.deadFloor = { value: 0.5, source: 'TEST DATA', verified: false };
   return { p, floor, wallA, wallC, beamId: beam.id, side1, side2 };
 }
@@ -130,7 +130,7 @@ describe('M3-D point load on a surface: lever rule', () => {
     const b = addLevel(p, g.id, 'below');
     const A = addWall(p, b.id, { x: 0, y: 0 }, { x: 0, y: 2000 }, { bearing: true });
     const B = addWall(p, b.id, { x: 1200, y: 0 }, { x: 1200, y: 2000 }, { bearing: true });
-    const s = addSurface(p, g.id, 'floor', rect(0, 0, 1200, 2000), { spanDirection: 0 });
+    const s = addSurface(p, g.id, 'floor', rect(0, 0, 1200, 2000), { spanDirection: 0, framing: 'simple' });
     return { p, A, B, s };
   }
   const pt = (s: Surface, at: Pt): PointLoadM => ({ id: newId('load'), levelId: s.levelId, pattern: 'L', label: 'P', status: 'assumed', notes: '', source: { kind: 'manual' }, reviewedBasis: null, shape: 'point', memberId: null, surfaceId: s.id, at, x: 0, P: 10 });
@@ -183,7 +183,7 @@ describe('M3-F snow, TEST DATA', () => {
   });
   it('a roof with blank climate and Cb rule produces no snow load', () => {
     const p = newProject();
-    const s = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 4000, 4000), { pitch: 20 });
+    const s = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 4000, 4000), { pitch: 20, framing: 'simple' });
     const d = distribute(p, T, DENSITY);
     const snow = d.loads.find((r) => r.loadId === `gen:${s.id}:S`)!;
     expect(snow.blocked).toMatch(/Cb rule/);
@@ -197,7 +197,7 @@ describe('M3-G totals and resultant moment within 0.01 % for every load', () => 
     const g = p.levels[0]!;
     const b = addLevel(p, g.id, 'below');
     const sups = [0, 2100, 4500].map((x) => addWall(p, b.id, { x, y: -500 }, { x, y: 5500 }, { bearing: true }));
-    const s = addSurface(p, g.id, 'floor', [{ x: 0, y: 0 }, { x: 4500, y: 600 }, { x: 4500, y: 4200 }, { x: 0, y: 3300 }], { spanDirection: 0, joistSpacing: 406 });
+    const s = addSurface(p, g.id, 'floor', [{ x: 0, y: 0 }, { x: 4500, y: 600 }, { x: 4500, y: 4200 }, { x: 0, y: 3300 }], { spanDirection: 0, joistSpacing: 406, framing: 'simple' });
     p.loadSettings.deadFloor = { value: 0.7, source: 'TEST DATA', verified: false };
     p.loads.push(area({ surfaceId: s.id, levelId: g.id, pattern: 'L', polygon: [{ x: 300, y: 800 }, { x: 3000, y: 1200 }, { x: 2600, y: 2900 }, { x: 600, y: 2500 }], q1: 2.5, label: 'oblique patch' }));
     p.loads.push(area({ surfaceId: s.id, levelId: g.id, pattern: 'S', q1: 0.5, q2: 2.0, varyDirection: 30, label: 'varying oblique' }));
@@ -252,7 +252,7 @@ describe('M3-J non-bearing wall under a surface', () => {
 describe('M3-K no member gets self-weight twice', () => {
   it('one self-weight item per beam; none on walls, rafters or joists', () => {
     const { p, beamId } = testM();
-    const roof = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 4000, 3600), { pitch: 26.565, ridgeDirection: 90 });
+    const roof = addSurface(p, p.levels[0]!.id, 'roof', rect(0, 0, 4000, 3600), { pitch: 26.565, ridgeDirection: 90, framing: 'simple' });
     applyGable(p, roof.id, { ridgeType: 'ridge-beam', rafter: { species: 'SPF No.1/No.2', size: '2x8', plies: 1 }, spacing: 610, ridgeBeam: { species: 'SPF No.1/No.2', size: '2x10', plies: 2 } });
     const d = distribute(p, T, DENSITY);
     const sw = d.loads.flatMap((r) => r.items).filter((i) => i.method === 'self-weight');
@@ -292,7 +292,7 @@ describe('Answer 6, 8, 9 safeguards', () => {
     const g = p.levels[0]!;
     addWall(p, g.id, { x: 0, y: 0 }, { x: 6000, y: 0 }, { bearing: true });
     addWall(p, g.id, { x: 0, y: 8000 }, { x: 6000, y: 8000 }, { bearing: true });
-    const roof = addSurface(p, g.id, 'roof', rect(0, 0, 6000, 8000), { pitch: 30, ridgeDirection: 0 });
+    const roof = addSurface(p, g.id, 'roof', rect(0, 0, 6000, 8000), { pitch: 30, ridgeDirection: 0, framing: 'simple' });
     applyGable(p, roof.id, { ridgeType: 'ridge-board-no-ties', rafter: { species: 'SPF No.1/No.2', size: '2x8', plies: 1 }, spacing: 610, ridgeBeam: null });
     const d = distribute(p, T, DENSITY);
     const info = d.surfaces.find((s) => s.surfaceId === roof.id)!;
@@ -304,7 +304,7 @@ describe('Answer 6, 8, 9 safeguards', () => {
     const g = p.levels[0]!;
     const w1 = addWall(p, g.id, { x: 0, y: 0 }, { x: 6000, y: 0 }, { bearing: true });
     addWall(p, g.id, { x: 0, y: 8000 }, { x: 6000, y: 8000 }, { bearing: true });
-    const roof = addSurface(p, g.id, 'roof', rect(0, 0, 6000, 8000), { pitch: 30, ridgeDirection: 0, snowCbRule: 'part4' });
+    const roof = addSurface(p, g.id, 'roof', rect(0, 0, 6000, 8000), { pitch: 30, ridgeDirection: 0, snowCbRule: 'part4', framing: 'simple' });
     p.loadSettings.deadRoof = { value: 1.0, source: 'TEST DATA', verified: false };
     applyGable(p, roof.id, { ridgeType: 'ridge-beam', rafter: { species: 'SPF No.1/No.2', size: '2x8', plies: 1 }, spacing: 610, ridgeBeam: { species: 'SPF No.1/No.2', size: '2x12', plies: 3 } });
     const d = distribute(p, T, DENSITY);
@@ -326,7 +326,7 @@ describe('Answer 6, 8, 9 safeguards', () => {
 describe('M3-L joist continuity', () => {
   it('Test M floor set to continuous: beam D 1.25 kN/m, walls D 0.375 kN/m', () => {
     const { p, floor, wallA, wallC, beamId } = testM();
-    floor.joistContinuity = 'continuous';
+    floor.framing = 'continuous';
     const d = distribute(p, T, DENSITY);
     const all = d.loads.flatMap((r) => r.items);
     near(itemsOf(all, beamId, 'D')[0]!.w1, 1.25, 1e-9);
@@ -343,7 +343,7 @@ describe('M3-L joist continuity', () => {
   });
   it('continuous strips handle patches and points with force and moment conserved', () => {
     const { p, floor } = testM();
-    floor.joistContinuity = 'continuous';
+    floor.framing = 'continuous';
     p.loads.push(area({ surfaceId: floor.id, levelId: floor.levelId, pattern: 'L', polygon: rect(500, 1000, 2000, 2000), q1: 1.0, label: 'patch' }));
     const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'patch')!;
     expect(r.check!.ok).toBe(true);
@@ -393,7 +393,7 @@ describe('Units: loads entered in ft-in and lb give the right kN on members', ()
     const b = addLevel(p, g.id, 'below');
     const A = addWall(p, b.id, { x: 0, y: 0 }, { x: 0, y: 2000 }, { bearing: true });
     const B = addWall(p, b.id, { x: 1200, y: 0 }, { x: 1200, y: 2000 }, { bearing: true });
-    const s = addSurface(p, g.id, 'floor', rect(0, 0, 1200, 2000), { spanDirection: 0 });
+    const s = addSurface(p, g.id, 'floor', rect(0, 0, 1200, 2000), { spanDirection: 0, framing: 'simple' });
     const P = parseQty('2250 lb', 'force');
     const x = parseLength(`1'-0"`, 'mm');
     if (!P.ok || !x.ok) throw new Error('parse');
@@ -481,11 +481,11 @@ describe('Continuity note shows the real increase', () => {
     addWall(p, b.id, { x: 0, y: 0 }, { x: 0, y: 3600 }, { bearing: true });
     addWall(p, b.id, { x: 5000, y: 0 }, { x: 5000, y: 3600 }, { bearing: true });
     const beam = addBeam(p, g.id, { x: 2000, y: 0 }, { x: 2000, y: 3600 }, T);
-    const floor = addSurface(p, g.id, 'floor', rect(0, 0, 5000, 3600), { spanDirection: 0 });
+    const floor = addSurface(p, g.id, 'floor', rect(0, 0, 5000, 3600), { spanDirection: 0, framing: 'simple' });
     const w = distribute(p, T, DENSITY).surfaces[0]!.warnings;
     expect(w).toContain(`F1: if continuous, ${beam.label} would carry 29.2% more (3.23 vs 2.50 kN/m per 1 kPa uniform).`);
     // Same numbers from the continuous surface itself
-    floor.joistContinuity = 'continuous';
+    floor.framing = 'continuous';
     p.loads.push(area({ surfaceId: floor.id, levelId: g.id, pattern: 'L', q1: 1, label: 'unit' }));
     const r = distribute(p, T, DENSITY).loads.find((x) => x.label === 'unit')!;
     const it = itemsOf(r.items, beam.id)[0]!;

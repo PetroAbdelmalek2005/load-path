@@ -372,9 +372,10 @@ function SurfaceLoads({ s }: { s: Surface }) {
         </label>
       )}
       <label className="f" style={{ marginTop: 6 }}>
-        Joist continuity
-        <select data-testid="continuity" value={s.joistContinuity ?? 'simple'} onChange={(e) => upd({ joistContinuity: e.target.value as 'simple' | 'continuous' })}>
-          <option value="simple">Simple: joists stop at interior supports</option>
+        Framing over interior supports ({s.role === 'roof' ? 'rafters' : 'joists'})
+        <select data-testid="framing" value={s.framing ?? 'envelope'} onChange={(e) => upd({ framing: e.target.value as 'simple' | 'continuous' | 'envelope' })}>
+          <option value="envelope">Envelope of simple and continuous (default)</option>
+          <option value="simple">Simple: stop at interior supports</option>
           <option value="continuous">Continuous over interior supports</option>
         </select>
       </label>

@@ -94,6 +94,8 @@ interface LoadBase {
   label: string;
   /** Snow with no importance factor (Part 9, OBC 9.4.2.2): Is = 1 at ULS and SLS. */
   noImportance?: boolean;
+  /** Deflection (SLS) value as a multiple of this load (e.g. deck live load ruled by snow). Default 1. */
+  slsScale?: number;
 }
 
 /** Linearly varying line load from x1 to x2. Covers uniform, partial, triangular and trapezoidal. kN/m, downward positive. */

@@ -83,7 +83,7 @@ export async function startAutosave(): Promise<void> {
     // Restore only if nothing has been edited since the page opened.
     if (r.ok && modelStore.getState().past.length === 0) {
       modelStore.getState().load(r.file.project, r.file.gate);
-      useUI.getState().set({ notice: 'Restored your last project from this browser.' });
+      useUI.getState().set({ notice: `Restored your last project from this browser.${r.notice ? ` ${r.notice}` : ''}` });
     }
   }
   if (typeof window !== 'undefined') (window as unknown as { __spanwiseReady: boolean }).__spanwiseReady = true;

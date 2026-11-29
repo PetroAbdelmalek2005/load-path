@@ -13,6 +13,15 @@ export type OpenResult = { ok: true; file: SavedFile; notice?: string } | { ok: 
 /** Convert an older project to the current format. Works on a copy; the input is not changed. */
 export function migrate(project: unknown, from: number): unknown {
   const p = JSON.parse(JSON.stringify(project)) as Record<string, unknown> & { elements?: Record<string, unknown>[] };
+  if (from < 3) {
+    // M3 stored "simple" on every new surface automatically, so it cannot be told apart from a choice.
+    // Option (a), Baher 2026-11-29: treat it as unset (envelope); keep explicit "continuous".
+    for (const e of p.elements ?? []) {
+      if (e.kind !== 'surface') continue;
+      if (e.joistContinuity === 'continuous') e.framing = 'continuous';
+      delete e.joistContinuity;
+    }
+  }
   if (from < 2) {
     p.loadSettings = defaultLoadSettings();
     p.loads = [];
@@ -50,8 +59,11 @@ export function parseFile(text: string): OpenResult {
   let project = f.project as unknown;
   if (f.schemaVersion < 1) return { ok: false, error: `This file uses an older format (${f.schemaVersion}) that this version cannot convert. Nothing was changed.` };
   if (f.schemaVersion < SCHEMA_VERSION) {
+    const before = (project as { elements?: { kind: string; label: string; joistContinuity?: string }[] }).elements ?? [];
+    const toEnvelope = before.filter((e) => e.kind === 'surface' && e.joistContinuity !== 'continuous').map((e) => e.label);
     project = migrate(project, f.schemaVersion);
     notice = `Converted from file format ${f.schemaVersion} to ${SCHEMA_VERSION}. Your original file is unchanged; save to keep the new format.`;
+    if (toEnvelope.length) notice += ` ${toEnvelope.join(', ')} ${toEnvelope.length > 1 ? 'were' : 'was'} simple from an older file; now envelope. Re-select simple if you meant it.`;
   }
   const errors = validateProject(project);
   if (errors.length) return { ok: false, error: `The file failed validation, so nothing was changed:\n• ${errors.slice(0, 8).join('\n• ')}` };

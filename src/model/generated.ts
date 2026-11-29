@@ -1,6 +1,7 @@
 // Loads generated from code values and project settings: floor dead and live, roof dead and snow.
 // A blank input blocks the load; the reason is reported and nothing is guessed.
-import type { AreaLoad, Pattern, Project, Sourced, Surface } from './types';
+import type { AreaLoad, Pattern, Project, Pt, Sourced, Surface } from './types';
+import { pointInPolygon } from './geometry';
 import { cbInput, csRule, cvInput, deckRule, municipalities, OCCUPANCIES, part9Cb, srCap } from './loadValues';
 import { slopeToHorizontal, snowFromFactors, snowPart9, type BlockedOr, type InputValue } from '../engine/snow';
 import type { Traced } from '../engine/trace';
@@ -47,11 +48,45 @@ export function climate(p: Project): { Ss: InputValue; Sr: InputValue } {
   };
 }
 
-/** Entire roof width (m) for the Part 9 Cb rule: plan extent across the ridge for roofs; the smaller plan dimension for decks. */
-export function roofWidth(s: Surface): number {
+/** Roof surfaces on the same level that touch or overlap this one, directly or through others (the connected roof). */
+export function connectedRoof(p: Project, s: Surface): Surface[] {
+  const roofs = p.elements.filter((e): e is Surface => e.kind === 'surface' && e.role === 'roof' && e.levelId === s.levelId);
+  const group = new Set<string>([s.id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const r of roofs) {
+      if (group.has(r.id)) continue;
+      if (roofs.some((g) => group.has(g.id) && polygonsTouch(g.polygon, r.polygon))) {
+        group.add(r.id);
+        grew = true;
+      }
+    }
+  }
+  return roofs.filter((r) => group.has(r.id));
+}
+
+/** True when two polygons overlap or touch (within 1 mm). */
+export function polygonsTouch(a: Pt[], b: Pt[]): boolean {
+  if (a.some((q) => pointInPolygon(q, b)) || b.some((q) => pointInPolygon(q, a))) return true;
+  const segD = (p: Pt, s0: Pt, s1: Pt) => {
+    const L2 = (s1.x - s0.x) ** 2 + (s1.y - s0.y) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - s0.x) * (s1.x - s0.x) + (p.y - s0.y) * (s1.y - s0.y)) / L2));
+    return Math.hypot(p.x - (s0.x + t * (s1.x - s0.x)), p.y - (s0.y + t * (s1.y - s0.y)));
+  };
+  for (const q of a) for (let i = 0; i < b.length; i++) if (segD(q, b[i]!, b[(i + 1) % b.length]!) <= 1) return true;
+  for (const q of b) for (let i = 0; i < a.length; i++) if (segD(q, a[i]!, a[(i + 1) % a.length]!) <= 1) return true;
+  return false;
+}
+
+/**
+ * Entire roof width (m) for the Part 9 Cb rule (Baher, 2026-11-29): plan extent across the ridge of the whole
+ * connected roof. For a deck: the smaller plan dimension.
+ */
+export function roofWidth(p: Project, s: Surface): number {
   if (s.role === 'roof') {
     const r = (((s.ridgeDirection ?? 0) + 90) * Math.PI) / 180;
-    const c = s.polygon.map((q) => q.x * Math.cos(r) + q.y * Math.sin(r));
+    const c = connectedRoof(p, s).flatMap((x) => x.polygon).map((q) => q.x * Math.cos(r) + q.y * Math.sin(r));
     return (Math.max(...c) - Math.min(...c)) / 1000;
   }
   const xs = s.polygon.map((q) => q.x);
@@ -62,7 +97,7 @@ export function roofWidth(s: Surface): number {
 /** Snow on a surface by its rule set (S before Is). Part 4: 4.1.6.2 with the Sr cap. Part 9: 9.4.2.2. */
 export function surfaceSnow(p: Project, s: Surface, rule: 'part4' | 'part9' | null, pitch: number): BlockedOr<Traced> {
   const cl = climate(p);
-  if (rule === 'part9') return snowPart9({ Ss: cl.Ss, Sr: cl.Sr, cb: part9Cb(), width: roofWidth(s), minimum: cvInput('snow.part9Minimum') });
+  if (rule === 'part9') return snowPart9({ Ss: cl.Ss, Sr: cl.Sr, cb: part9Cb(), width: roofWidth(p, s), minimum: cvInput('snow.part9Minimum') });
   const cb = cbInput(rule);
   if (!cb) return { ok: false, blocked: `Choose the Cb rule set for ${s.label} (Part 4 basic or Part 9).` };
   return snowFromFactors({ Ss: cl.Ss, Sr: cl.Sr, Cb: cb, Cw: cvInput('snow.Cw_default'), Ca: cvInput('snow.Ca_default'), csRule: csRule(s.slippery), slopeDeg: pitch, srCap: srCap() });
@@ -89,15 +124,24 @@ export function generatedLoads(p: Project): GeneratedLoad[] {
         const IsU = cvInput('snow.Is_ULS_normal');
         const blocked = !rule ? `Deck rule ${occ.codeKey} is blank.` : !snow.ok ? `${s.label} deck live load needs the snow load: ${snow.blocked}` : IsU.value === null ? 'Is (ULS) is blank.' : null;
         let q: number | null = null;
+        let qSLS: number | null = null;
         const trace: Traced[] = [];
+        const part9 = occ.key === 'deckPart9';
+        const IsS = cvInput('snow.Is_SLS_normal');
         if (!blocked) {
-          const Sload = snow.ok ? snow.value.value * IsU.value! : 0;
-          q = Math.max(rule!.min, Sload);
+          // Part 9 snow has no Is (9.4.2.2). Part 4: Is (ULS) for strength, Is (SLS) for deflection.
+          const S = snow.ok ? snow.value.value : 0;
+          const Suls = part9 ? S : S * IsU.value!;
+          const Ssls = part9 ? S : S * (IsS.value ?? 1);
+          q = Math.max(rule!.min, Suls);
+          qSLS = Math.max(rule!.min, Ssls);
           if (snow.ok) trace.push(snow.value);
-          trace.push({ label: `Deck live load, ${occ.label}`, formula: `q = max(${rule!.min}, S·Is) = max(${rule!.min}, ${Sload.toFixed(3)})`, inputs: [], value: q, units: 'kPa', clause: occ.codeKey, unverified: rule!.verified ? [] : [occ.codeKey] });
+          trace.push({ label: `Deck live load, ${occ.label}`, formula: part9 ? `q = max(${rule!.min}, Part 9 S) = max(${rule!.min}, ${S.toFixed(3)}); same for deflection (no Is)` : `q = max(${rule!.min}, S·Is_ULS) = max(${rule!.min}, ${Suls.toFixed(3)}); deflection uses max(${rule!.min}, S·Is_SLS) = ${qSLS.toFixed(3)}`, inputs: [], value: q, units: 'kPa', clause: occ.codeKey, unverified: rule!.verified ? [] : [occ.codeKey] });
         }
         const unv = [...(rule && !rule.verified ? [occ.codeKey] : []), ...(snow.ok ? snow.value.unverified : [])];
-        out.push({ load: gen(s, 'L', `${s.label} live (${occ.label})`, q, occ.codeKey), blocked, trace, unverified: unv });
+        const load = gen(s, 'L', `${s.label} live (${occ.label})`, q, occ.codeKey);
+        if (q !== null && qSLS !== null && q > 0) load.slsScale = qSLS / q;
+        out.push({ load, blocked, trace, unverified: unv });
         continue;
       }
       const lv = occ ? cvInput(occ.codeKey) : null;
@@ -119,8 +163,13 @@ export function generatedLoads(p: Project): GeneratedLoad[] {
         unverified: d.verified ? [] : [dIn.source],
       });
       const res = surfaceSnow(p, s, s.snowCbRule, pitch);
+      const snowPart9Used = s.snowCbRule === 'part9';
+      const snowLoad = snowPart9Used
+        ? gen(s, 'S', `${s.label} snow, Part 9 (no Is, horizontal projection)`, res.ok ? res.value.value : null, 'OBC Div. B 9.4.2.2')
+        : gen(s, 'S', `${s.label} snow, Part 4, before Is (horizontal projection)`, res.ok ? res.value.value : null, 'OBC Div. B 4.1.6.2');
+      if (snowPart9Used) snowLoad.noImportance = true;
       out.push({
-        load: gen(s, 'S', `${s.label} snow before Is (horizontal projection)`, res.ok ? res.value.value : null, 'OBC Div. B 4.1.6.2'),
+        load: snowLoad,
         blocked: res.ok ? null : `${s.label}: ${res.blocked}`,
         trace: res.ok ? [res.value] : [],
         unverified: res.ok ? res.value.unverified : [],

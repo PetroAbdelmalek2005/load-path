@@ -159,8 +159,22 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const sumS9 = buildMaskSums(uc9.S, uc9.totals.S, nn, nSup);
   /** Snow for strength (× Is ULS on Part 4 snow) and for deflection (× Is SLS on Part 4 snow). */
   const sumS = scaleAdd(sumS4, IsU, sumS9, 1);
-  const sumSS = scaleAdd(sumS4, IsS, sumS9, 1);
+  const sumSS0 = scaleAdd(sumS4, IsS, sumS9, 1);
   const hasS = uc.has.S || uc9.has.S;
+  // Deflection uses loads scaled by slsScale (deck live load ruled by snow at SLS). Strength is unchanged.
+  const scaled = (l: MemberLoad): MemberLoad => {
+    const k = l.slsScale ?? 1;
+    if (k === 1) return l;
+    if (l.shape === 'line') return { ...l, w1: l.w1 * k, w2: l.w2 * k };
+    if (l.shape === 'point') return { ...l, P: l.P * k };
+    return { ...l, M: l.M * k };
+  };
+  const anySls = loads.some((l) => (l.slsScale ?? 1) !== 1);
+  const ucD = anySls ? solveUnitCases(mesh, loads.filter((l) => !(l.pattern === 'S' && l.noImportance)).map(scaled)) : uc;
+  const uc9D = anySls ? solveUnitCases(mesh, s9.map(scaled)) : uc9;
+  const Dsls = ucD.D;
+  const sumLsls = anySls ? buildMaskSums(ucD.L, ucD.totals.L, nn, nSup) : sumL;
+  const sumSsls = anySls ? scaleAdd(buildMaskSums(ucD.S, ucD.totals.S, nn, nSup), IsS, buildMaskSums(uc9D.S, uc9D.totals.S, nn, nSup), 1) : null;
   const allMask = (1 << nSeg) - 1;
 
   const equilibrium = [
@@ -536,6 +550,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   if (hasSnow) slsU.cv(cv.IsSLS);
   if (!ktOverridden) slsU.cv(cv.KT);
   if (input.overrides?.KS?.E === undefined) slsU.cv(cv.KS);
+  const sumSS = sumSsls ?? sumSS0;
   const segNodes = mesh.segments.map((sg) => {
     const idx: number[] = [];
     mesh.xs.forEach((x, i) => {
@@ -555,17 +570,17 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
     const dmin = new Array<number>(nn).fill(Infinity);
     for (const mL of masksFor(uc.has.L, f.L, nSeg)) {
       for (const mS of masksFor(hasS, f.S, nSeg)) {
-        const dl = sumL.defl[mL]!;
+        const dl = sumLsls.defl[mL]!;
         const ds = sumSS.defl[mS]!;
         for (let i = 0; i < nn; i++) {
-          const v = f.D * D.defl[i]! + f.L * dl[i]! + f.S * ds[i]!;
+          const v = f.D * Dsls.defl[i]! + f.L * dl[i]! + f.S * ds[i]!;
           if (v > dmax[i]!) dmax[i] = v;
           if (v < dmin[i]!) dmin[i] = v;
           for (const k of nodeSegs[i]!) if (Math.abs(v) > Math.abs(worst[k]!.v)) worst[k] = { v, i, mL, mS };
         }
       }
     }
-    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * D.defl[i]! + f.L * sumL.defl[allMask]![i]! + f.S * sumSS.defl[allMask]![i]!);
+    const allLoaded = Array.from(mesh.xs, (_, i) => f.D * Dsls.defl[i]! + f.L * sumLsls.defl[allMask]![i]! + f.S * sumSS.defl[allMask]![i]!);
     deflDiagrams.push({ name: name === 'liveSnow' ? 'Live + snow (specified)' : 'Total D + L + S (specified)', max: dmax, min: dmin, allLoaded });
     const label = name === 'liveSnow' ? 'Deflection, live + snow' : 'Deflection, total';
     const slsName = name === 'liveSnow' ? `${f.L}L + ${f.S}S (SLS)` : `${f.D}D + ${f.L}L + ${f.S}S (SLS)`;

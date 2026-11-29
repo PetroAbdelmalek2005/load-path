@@ -52,7 +52,7 @@ export function FileActions() {
       if (!res.ok) return setMsg({ ok: false, text: res.error });
       modelStore.getState().load(res.file.project, res.file.gate);
       useUI.getState().set({ selectedId: null, levelId: null });
-      setMsg({ ok: true, text: `Opened ${f.name}.` });
+      setMsg({ ok: true, text: `Opened ${f.name}.${res.notice ? ` ${res.notice}` : ''}` });
     };
     r.onerror = () => setMsg({ ok: false, text: 'The file could not be read. Nothing was changed.' });
     r.readAsText(f);
