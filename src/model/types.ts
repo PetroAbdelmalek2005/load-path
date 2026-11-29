@@ -52,6 +52,8 @@ export interface Wall extends ElementBase {
   bearing: boolean;
   /** Foundation wall: always supports the surface above it. */
   foundation: boolean;
+  /** Species and grade of the top plate, for bearing perpendicular to grain. Null = blank (that check is blocked). */
+  plateSpecies?: string | null;
 }
 
 export type BeamRole = 'beam' | 'header' | 'girder' | 'ridge';
@@ -74,6 +76,10 @@ export interface Beam extends ElementBase {
   openingId: string | null;
   /** What the beam holds up: the floor of its level, or the roof on its level (ridge beams). */
   carries: 'floor' | 'roof';
+  /** Compression edge braced (KL = 1.0). Unset = assumed braced, listed as an open item. */
+  braced?: boolean;
+  /** Generate self-weight for this beam. Unset = yes. */
+  includeSelfWeight?: boolean;
 }
 
 export interface Post extends ElementBase {
@@ -84,6 +90,8 @@ export interface Post extends ElementBase {
   baseId: string | null;
   /** Beam the post supports. Null = none yet (top defaults to the level's wall height). */
   supportsId: string | null;
+  /** Generate self-weight for this post. Unset = yes. */
+  includeSelfWeight?: boolean;
 }
 
 export type SurfaceRole = 'floor' | 'roof';

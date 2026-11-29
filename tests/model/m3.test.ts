@@ -364,9 +364,11 @@ describe('Uplift is its own load, never netted', () => {
     const up = itemsOf(tip.items, beamId)[0]!;
     near(up.P, -2.5);
     expect(up.uplift).toBe(true);
-    // Gravity from the floor dead load on the same beam stays a separate positive item.
+    // Floor dead load on the beam: the back spans push down (+1.0 kN/m) and the overhang's dead load pulls up
+    // (−0.5 × 0.5 / 2 = −0.125 kN/m) as its own uplift item, never netted (Baher, 2026-11-29).
     const grav = itemsOf(d.loads.flatMap((r) => r.items), beamId, 'D');
-    expect(grav.every((i) => !i.uplift && i.w1 > 0)).toBe(true);
+    near(grav.filter((i) => !i.uplift).reduce((a, i) => a + i.w1, 0), 1.0);
+    near(grav.filter((i) => i.uplift).reduce((a, i) => a + i.w1, 0), -0.125);
     expect(d.memberWarnings.get(beamId)!.join(' ')).toMatch(/uplift.*not netted/);
     expect(d.surfaces[0]!.warnings.join(' ')).toMatch(/possible cantilever or missing support/i);
   });

@@ -120,3 +120,29 @@ Approved by Baher 2026-11-29. Values marked TEST DATA are not real code values.
 **Review items 7 to 9 (Baher, 2026-11-29).** A patch 0–2 m × 0–3.6 m on the Test M floor gets no "outside" warning. Test M with a 0.6 m overhang and a 1.0 kPa patch on the overhang only gives beam −0.09 kN/m (uplift, flagged on the load and the member) and wall C 0.69 kN/m. Joist-point line loads are checked against the line as drawn, with a moment allowance of F × s/2.
 
 **Continuity note (Baher, 2026-11-29).** Spans 2.0 + 3.0 m, 1 kPa, simple joists: the note says the interior support would carry 29.2% more if continuous (3.23 vs 2.50 kN/m). Test M (equal spans): 25.0% (2.50 vs 2.00 kN/m per 1 kPa).
+
+## Milestone 4: load path
+
+Approved by Baher 2026-11-29. Loads are TEST DATA; Part 4 snow before Is (Is = 1.0).
+
+**M4-A. Test M.** Self-weight off. Each post D 1.8 / L 6.84 kN; each wall D 1.8 / L 6.84 kN; foundation 7.2 / 27.36 kN.
+
+**M4-B. Two-storey path.** Ground (slab, 0) and Upper (+2.770 m), floor depth 0.300 m, wall height 2.470 m. Ground foundation walls at x = 0 and 6.0 m on strip footings SF1, SF2. Posts P1, P2 (3-ply 2x6) at (3.0, 0) and (3.0, 4.0) on pads FT1, FT2. Beam B (3-ply 2x10, dropped, self-weight off) at x = 3.0 m. Upper stud walls at 0, 3.0 and 6.0 m; W at 3.0 on B. Roof D 1.0, S 2.0 kPa; floor D 0.5, L 1.9 kPa; stud wall 0.5 kPa × 2.47 m; framing envelope. Design track: FT D 13.898, L 14.25, S 15.0 kN; SF D 13.94, L 11.4, S 12.0 kN. Roof over W: 3.75 kN/m (two-span rafter).
+
+**M4-C. Uplift.** Test M + 1.0 m overhang, D 0.5 kPa everywhere, L 4.8 kPa on the overhang only, simple framing. B1: +1.000 (resists), −0.125 (causes), −1.200 (L uplift) kN/m. Anchorage: 0.9(1.0) − 1.25(0.125) − 1.5(1.2) = −1.056 kN/m; 1.901 kN at B1–P1 and B1–P2.
+
+**M4-D. Pattern.** Two 4 m spans, L 5 kN/m: end posts 8.75 kN, middle 25 kN, far-post uplift 1.25 kN as its own item; all-loaded 7.5 / 25 / 7.5 kN.
+
+**M4-E/F/G. Errors.** No support below; a cycle with its loop; a reaction on a non-bearing wall.
+
+**M4-H. Equilibrium.** M4-B: D 51.177, L 45.6, S 48.0 kN applied = foundation (all loaded). Example house balances.
+
+**M4-I. Governing.** B bending: 1.25D + 1.5S + 1.0L by max utilisation (26.95 vs 26.76 kN/m with KD 1.0).
+
+**M4-K. Path.** Roof snow passes through W, both exterior walls, B, P1, P2, both foundation walls and all four footings.
+
+**M4-L. Gate.** An unconfirmed model shows "Analysis locked: confirm the model".
+
+**M4-M.** A point load on a wall adds the stud-pack open item; bearing runs on the beam and on the plate (blocked when plate species is blank).
+
+**M4-N.** A beam ending halfway across a 140 mm wall gets 70 mm bearing and a partial-bearing warning.

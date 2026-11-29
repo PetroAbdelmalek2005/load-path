@@ -214,7 +214,7 @@ function findSupports(p: Project, s: Surface, f: Frame): { segs: Seg[]; supportL
  * Reactions from a linear load q (per mm of u) over [ua, ub] on simple spans between supports at us (sorted).
  * Adds ∫q·lever du to out[i] (same units as q × mm). Returns ∫q du when no support takes it.
  */
-function leverLine(us: number[], ua: number, ub: number, qa: number, qb: number, out: number[]): number {
+function leverLine(us: number[], ua: number, ub: number, qa: number, qb: number, out: number[], neg?: number[]): number {
   if (ub - ua < 1e-9) return 0;
   const n = us.length;
   const q = (u: number) => qa + ((qb - qa) * (u - ua)) / (ub - ua);
@@ -234,14 +234,21 @@ function leverLine(us: number[], ua: number, ub: number, qa: number, qb: number,
     const u1 = us[i + 1]!;
     const L = u1 - u0;
     const simpson = (g: (u: number) => number) => ((e - s) / 6) * (q(s) * g(s) + 4 * q(m) * g(m) + q(e) * g(e));
-    out[i]! += simpson((u) => (u1 - u) / L);
-    out[i + 1]! += simpson((u) => (u - u0) / L);
+    // An overhang piece (beyond the outermost supports) pulls up on the far support: kept apart when neg is given,
+    // so dead load on an overhang can be factored apart (DECISIONS.md). Interior spans net as usual.
+    const ri = simpson((u) => (u1 - u) / L);
+    const rj = simpson((u) => (u - u0) / L);
+    const over = m < us[0]! || m > us[n - 1]!;
+    if (neg && over && ri < 0) neg[i]! += ri;
+    else out[i]! += ri;
+    if (neg && over && rj < 0) neg[i + 1]! += rj;
+    else out[i + 1]! += rj;
   }
   return 0;
 }
 // Units: area load q in kPa (kN/m²) integrated over u in mm gives kN/m² × mm = 0.001 kN/m: divide by 1000 for kN/m.
 
-function leverPoint(us: number[], u: number, P: number, out: number[]): number {
+function leverPoint(us: number[], u: number, P: number, out: number[], neg?: number[]): number {
   const n = us.length;
   if (n === 0) return P;
   if (n === 1) {
@@ -251,19 +258,40 @@ function leverPoint(us: number[], u: number, P: number, out: number[]): number {
   let i = us.findIndex((x, j) => j + 1 < n && u >= x && u <= us[j + 1]!);
   if (i < 0) i = u < us[0]! ? 0 : n - 2;
   const L = us[i + 1]! - us[i]!;
-  out[i]! += (P * (us[i + 1]! - u)) / L;
-  out[i + 1]! += (P * (u - us[i]!)) / L;
+  const ri = (P * (us[i + 1]! - u)) / L;
+  const rj = (P * (u - us[i]!)) / L;
+  const over = u < us[0]! || u > us[n - 1]!;
+  (neg && over && ri < 0 ? neg : out)[i]! += ri;
+  (neg && over && rj < 0 ? neg : out)[i + 1]! += rj;
   return 0;
 }
 
 // ---------- Continuous joists: solve the strip as a continuous beam on its supports ----------
 
-type LineFn = (us: number[], ua: number, ub: number, qa: number, qb: number, out: number[]) => number;
-type PointFn = (us: number[], u: number, P: number, out: number[]) => number;
+type LineFn = (us: number[], ua: number, ub: number, qa: number, qb: number, out: number[], neg?: number[]) => number;
+type PointFn = (us: number[], u: number, P: number, out: number[], neg?: number[]) => number;
 
 /** Continuous strip, linear load: reactions by the engine's beam solver (pins at every support). */
-function contLine(us: number[], ua: number, ub: number, qa: number, qb: number, out: number[]): number {
-  if (us.length < 2 || ub - ua < 1e-9) return leverLine(us, ua, ub, qa, qb, out);
+function contLine(us: number[], ua: number, ub: number, qa: number, qb: number, out: number[], neg?: number[]): number {
+  if (us.length < 2 || ub - ua < 1e-9) return leverLine(us, ua, ub, qa, qb, out, neg);
+  if (neg) {
+    // Interior part solved as one piece (netted); each overhang part on its own, its upward share kept apart.
+    const lo = us[0]!;
+    const hi = us[us.length - 1]!;
+    const q = (u: number) => qa + ((qb - qa) * (u - ua)) / (ub - ua);
+    const parts: [number, number, boolean][] = [
+      [ua, Math.min(ub, lo), true],
+      [Math.max(ua, lo), Math.min(ub, hi), false],
+      [Math.max(ua, hi), ub, true],
+    ];
+    for (const [a0, a1, over] of parts) {
+      if (a1 - a0 < 1e-9) continue;
+      const part = us.map(() => 0);
+      contLine(us, a0, a1, q(a0), q(a1), part);
+      part.forEach((r, i) => ((over && r < 0 ? neg : out)[i]! += r));
+    }
+    return 0;
+  }
   const x0 = Math.min(ua, us[0]!);
   const x1 = Math.max(ub, us[us.length - 1]!);
   const supports = us.map((u, i) => ({ id: `s${i}`, x: (u - x0) / 1000, type: 'pin' as const, bearingLength: null }));
@@ -274,14 +302,15 @@ function contLine(us: number[], ua: number, ub: number, qa: number, qb: number, 
   return 0;
 }
 
-function contPoint(us: number[], u: number, P: number, out: number[]): number {
-  if (us.length < 2) return leverPoint(us, u, P, out);
+function contPoint(us: number[], u: number, P: number, out: number[], neg?: number[]): number {
+  if (us.length < 2) return leverPoint(us, u, P, out, neg);
   const x0 = Math.min(u, us[0]!);
   const x1 = Math.max(u, us[us.length - 1]!);
   const supports = us.map((x, i) => ({ id: `s${i}`, x: (x - x0) / 1000, type: 'pin' as const, bearingLength: null }));
   const load = { id: 'P', pattern: 'D' as const, label: 'strip', shape: 'point' as const, x: (u - x0) / 1000, P };
   const mesh = buildMesh((x1 - x0) / 1000, supports, [load.x], 1000, 1);
-  solveLoadSet(mesh, [load]).reactions.forEach((rx, i) => (out[i]! += rx.V));
+  const over = u < us[0]! || u > us[us.length - 1]!;
+  solveLoadSet(mesh, [load]).reactions.forEach((rx, i) => ((neg && over && rx.V < 0 ? neg : out)[i]! += rx.V));
   return 0;
 }
 
@@ -293,19 +322,23 @@ export const framingOf = (s: Surface) => s.framing ?? 'envelope';
  * Simple or continuous: R holds the reactions (any sign). Envelope: R holds the larger downward value of
  * simple and continuous, and up holds the larger uplift; they are pushed as separate items.
  */
-function react(s: Surface, us: number[], run: (line: LineFn, point: PointFn, out: number[]) => number): { R: number[]; up: number[]; lost: number } {
+function react(s: Surface, us: number[], run: (line: LineFn, point: PointFn, out: number[], neg: number[]) => number): { R: number[]; up: number[]; lost: number } {
+  // R: downward contributions; up: upward contributions of span pieces (never netted, so dead load that causes
+  // uplift can be factored apart from dead load that resists it).
   const fr = framingOf(s);
   const R = us.map(() => 0);
   const up = us.map(() => 0);
-  if (fr === 'simple') return { R, up, lost: run(leverLine, leverPoint, R) };
-  if (fr === 'continuous') return { R, up, lost: run(contLine, contPoint, R) };
+  if (fr === 'simple') return { R, up, lost: run(leverLine, leverPoint, R, up) };
+  if (fr === 'continuous') return { R, up, lost: run(contLine, contPoint, R, up) };
   const a = us.map(() => 0);
+  const an = us.map(() => 0);
   const b = us.map(() => 0);
-  const lost = run(leverLine, leverPoint, a);
-  run(contLine, contPoint, b);
+  const bn = us.map(() => 0);
+  const lost = run(leverLine, leverPoint, a, an);
+  run(contLine, contPoint, b, bn);
   for (let i = 0; i < us.length; i++) {
-    R[i] = Math.max(a[i]!, b[i]!, 0);
-    up[i] = Math.min(a[i]!, b[i]!, 0);
+    R[i] = Math.max(a[i]!, b[i]!);
+    up[i] = Math.min(an[i]!, bn[i]!);
   }
   return { R, up, lost };
 }
@@ -513,7 +546,7 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
 
   // Self-weight: members outside a surface only (beams, girders, headers, ridge beams). Never joists or rafters.
   for (const e of p.elements) {
-    if (e.kind !== 'beam') continue;
+    if (e.kind !== 'beam' || e.includeSelfWeight === false) continue;
     const d = tables.depths[e.section.size];
     if (!d) continue;
     const w = e.section.plies * tables.plyThickness * d * 1e-6 * density;
@@ -536,7 +569,7 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
 
   // Posts: self-weight as an axial load at the base (A × length × density).
   for (const e of p.elements) {
-    if (e.kind !== 'post') continue;
+    if (e.kind !== 'post' || e.includeSelfWeight === false) continue;
     const d = tables.depths[e.section.size];
     if (!d) continue;
     const len = Math.max(0, postGeometry(p, e, tables).length);
@@ -734,7 +767,7 @@ function distributeOne(p: Project, load: Load, surfaces: SurfMap, res: LoadResul
     const q = toUV(f, load.at);
     const at = supportsAt(segs, q.y);
     if (at.length === 0) throw new Error(`${load.label}: no support under its strip.`);
-    const { R, up } = react(s, at.map((g) => g.u), (_l, point, out) => point(at.map((g) => g.u), q.x, load.P!, out));
+    const { R, up } = react(s, at.map((g) => g.u), (_l, point, out, neg) => point(at.map((g) => g.u), q.x, load.P!, out, neg));
     at.forEach((g, i) => pushPoint(res, load, g, f, q.y, R[i]!, 'lever', s.id));
     at.forEach((g, i) => pushPoint(res, load, g, f, q.y, up[i]!, 'lever', s.id));
     if (at.length === 1) res.warnings.push(`${load.label}: only one support under its strip; the moment is not balanced.`);
@@ -788,9 +821,9 @@ function distributeArea(load: AreaLoad, s: Surface, f: Frame, segs: Seg[], poly:
     const sup = supportsAt(segs, v);
     const intervals = intersect(scan(poly, v), scan(region, v));
     const us = sup.map((g) => g.u);
-    const { R, up, lost: lostRaw } = react(s, us, (line, _pt, out) => {
+    const { R, up, lost: lostRaw } = react(s, us, (line, _pt, out, neg) => {
       let l = 0;
-      for (const [ua, ub] of intervals) l += line(us, ua, ub, qPlan(fromUV(f, ua, v)), qPlan(fromUV(f, ub, v)), out);
+      for (const [ua, ub] of intervals) l += line(us, ua, ub, qPlan(fromUV(f, ua, v)), qPlan(fromUV(f, ub, v)), out, neg);
       return l;
     });
     const lost = lostRaw / 1000; // kN/m
@@ -883,7 +916,7 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
         const P = (((wAtV(lo) + wAtV(hi)) / 2) * (hi - lo)) / 1000;
         const at = supportsAt(segs, vj);
         if (at.length === 0) throw new Error(`${load.label}: no support under the joist at ${(vj / 1000).toFixed(3)} m.`);
-        const { R, up } = react(s, at.map((g) => g.u), (_l, point, out) => point(at.map((g) => g.u), u, P, out));
+        const { R, up } = react(s, at.map((g) => g.u), (_l, point, out, neg) => point(at.map((g) => g.u), u, P, out, neg));
         at.forEach((g, i) => pushPoint(res, load, g, f, vj, R[i]!, 'joist-points', s.id));
         at.forEach((g, i) => pushPoint(res, load, g, f, vj, up[i]!, 'joist-points', s.id));
       }
@@ -899,7 +932,7 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
         const c1 = cuts[k + 1]!;
         const at = supportsAt(segs, (c0 + c1) / 2);
         if (at.length === 0) throw new Error(`${load.label}: part of the line has no support under it.`);
-        const { R, up } = react(s, at.map((g) => g.u), (_l, point, out) => point(at.map((g) => g.u), u, 1, out));
+        const { R, up } = react(s, at.map((g) => g.u), (_l, point, out, neg) => point(at.map((g) => g.u), u, 1, out, neg));
         at.forEach((g, i) => pushLine(res, load, g, f, c0, c1, wAtV(c0) * R[i]!, wAtV(c1) * R[i]!, 'smeared-line', s.id));
         at.forEach((g, i) => pushLine(res, load, g, f, c0, c1, wAtV(c0) * up[i]!, wAtV(c1) * up[i]!, 'smeared-line', s.id));
       }
@@ -920,7 +953,7 @@ function distributeSurfaceLine(load: LineLoadM, s: Surface, f: Frame, segs: Seg[
       const at = supportsAt(segs, vk);
       if (at.length === 0) throw new Error(`${load.label}: no support under the joist line at ${(vk / 1000).toFixed(3)} m.`);
       // w in kN/m along u (mm): ∫w du / 1000 = kN
-      const { R, up } = react(s, at.map((g) => g.u), (line, _p, out) => line(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, out));
+      const { R, up } = react(s, at.map((g) => g.u), (line, _p, out, neg) => line(at.map((g) => g.u), ua, ub, wAtU(ua) / n, wAtU(ub) / n, out, neg));
       at.forEach((g, i) => pushPoint(res, load, g, f, vk, R[i]! / 1000, 'parallel-line', s.id));
       at.forEach((g, i) => pushPoint(res, load, g, f, vk, up[i]! / 1000, 'parallel-line', s.id));
     }
