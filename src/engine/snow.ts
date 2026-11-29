@@ -54,6 +54,8 @@ export interface SnowFactors {
   /** Slope factor rule: 1.0 up to flatUpToDeg, 0 at zeroAtDeg, linear between. Null = blank. */
   csRule: { value: { flatUpToDeg: number; zeroAtDeg: number } | null; source: string; verified: boolean };
   slopeDeg: number;
+  /** Part 4: cap Sr at Ss(Cb·Cw·Cs·Ca). */
+  srCap?: { value: boolean | null; source: string; verified: boolean };
 }
 
 export type BlockedOr<T> = { ok: true; value: T } | { ok: false; blocked: string };
@@ -66,17 +68,21 @@ export function snowFromFactors(f: SnowFactors): BlockedOr<Traced> {
   const r = f.csRule.value!;
   const Cs = f.slopeDeg <= r.flatUpToDeg ? 1.0 : f.slopeDeg >= r.zeroAtDeg ? 0 : (r.zeroAtDeg - f.slopeDeg) / (r.zeroAtDeg - r.flatUpToDeg);
   const v = (k: 'Ss' | 'Sr' | 'Cb' | 'Cw' | 'Ca') => f[k].value!;
-  const value = v('Ss') * (v('Cb') * v('Cw') * Cs * v('Ca')) + v('Sr');
+  const ssPart = v('Ss') * (v('Cb') * v('Cw') * Cs * v('Ca'));
+  const capped = f.srCap?.value === true && v('Sr') > ssPart;
+  const SrEff = capped ? ssPart : v('Sr');
+  const value = ssPart + SrEff;
   const inp = (sym: string, x: InputValue) => ({ symbol: sym, value: x.value!, units: x.units, codeKey: x.source, verified: x.verified });
   const unverified = [
     ...(['Ss', 'Sr', 'Cb', 'Cw', 'Ca'] as const).filter((k) => !f[k].verified).map((k) => f[k].source),
     ...(f.csRule.verified ? [] : [f.csRule.source]),
+    ...(f.srCap && !f.srCap.verified ? [f.srCap.source] : []),
   ];
   return {
     ok: true,
     value: {
       label: 'Roof snow before importance factor',
-      formula: `S/Is = Ss·(Cb·Cw·Cs·Ca) + Sr; Cs from slope ${round(f.slopeDeg, 2)}°`,
+      formula: `S/Is = Ss·(Cb·Cw·Cs·Ca) + Sr; Cs from slope ${round(f.slopeDeg, 2)}°${f.srCap?.value ? `; Sr capped at Ss·(Cb·Cw·Cs·Ca)${capped ? ` = ${round(ssPart, 4)} (cap applies)` : ' (cap does not apply)'}` : ''}`,
       inputs: [inp('Ss', f.Ss), inp('Sr', f.Sr), inp('Cb', f.Cb), inp('Cw', f.Cw), { symbol: 'Cs', value: round(Cs, 4), units: '-', codeKey: f.csRule.source, verified: f.csRule.verified }, inp('Ca', f.Ca)],
       value,
       units: 'kPa',
@@ -100,5 +106,43 @@ export function slopeToHorizontal(q: number, slopeDeg: number): Traced {
     units: 'kPa',
     clause: 'Geometry (LOADS_SPEC 5.7)',
     unverified: [],
+  };
+}
+
+export interface Part9SnowInputs {
+  Ss: InputValue;
+  Sr: InputValue;
+  /** Cb by roof width: narrow if the entire roof width <= widthLimit (m). */
+  cb: { value: { narrow: number; wide: number; widthLimit: number } | null; source: string; verified: boolean };
+  /** Entire roof width, m. */
+  width: number;
+  minimum: InputValue;
+}
+
+/** Part 9 snow: S = Cb·Ss + Sr, not less than the minimum. No Cs, no Sr cap. Any blank input blocks the result. */
+export function snowPart9(f: Part9SnowInputs): BlockedOr<Traced> {
+  const blanks: string[] = [];
+  if (f.Ss.value === null) blanks.push('Ss');
+  if (f.Sr.value === null) blanks.push('Sr');
+  if (f.cb.value === null) blanks.push('Cb (Part 9)');
+  if (f.minimum.value === null) blanks.push('Part 9 minimum');
+  if (blanks.length) return { ok: false, blocked: `Part 9 snow blocked: ${blanks.join(', ')} ${blanks.length > 1 ? 'are' : 'is'} blank.` };
+  const cb = f.cb.value!;
+  const Cb = f.width <= cb.widthLimit + 1e-9 ? cb.narrow : cb.wide;
+  const raw = Cb * f.Ss.value! + f.Sr.value!;
+  const value = Math.max(raw, f.minimum.value!);
+  const inp = (sym: string, x: InputValue) => ({ symbol: sym, value: x.value!, units: x.units, codeKey: x.source, verified: x.verified });
+  const unverified = [f.Ss, f.Sr, f.minimum].filter((x) => !x.verified).map((x) => x.source).concat(f.cb.verified ? [] : [f.cb.source]);
+  return {
+    ok: true,
+    value: {
+      label: 'Roof snow, Part 9',
+      formula: `S = Cb·Ss + Sr, not less than ${f.minimum.value} kPa; Cb = ${Cb} (entire roof width ${round(f.width, 3)} m ${f.width <= cb.widthLimit + 1e-9 ? '<=' : '>'} ${cb.widthLimit} m); Cb·Ss + Sr = ${round(raw, 4)} kPa${raw < f.minimum.value! ? ' (minimum governs)' : ''}`,
+      inputs: [inp('Ss', f.Ss), inp('Sr', f.Sr), { symbol: 'Cb', value: Cb, units: '-', codeKey: f.cb.source, verified: f.cb.verified }, { symbol: 'width', value: round(f.width, 3), units: 'm' }, inp('S min', f.minimum)],
+      value,
+      units: 'kPa',
+      clause: 'OBC Div. B 9.4.2.2',
+      unverified: [...new Set(unverified)],
+    },
   };
 }

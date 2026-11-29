@@ -1,8 +1,8 @@
 // Loads generated from code values and project settings: floor dead and live, roof dead and snow.
 // A blank input blocks the load; the reason is reported and nothing is guessed.
 import type { AreaLoad, Pattern, Project, Sourced, Surface } from './types';
-import { cbInput, csRule, cvInput, municipalities, OCCUPANCIES } from './loadValues';
-import { slopeToHorizontal, snowFromFactors, type InputValue } from '../engine/snow';
+import { cbInput, csRule, cvInput, deckRule, municipalities, OCCUPANCIES, part9Cb, srCap } from './loadValues';
+import { slopeToHorizontal, snowFromFactors, snowPart9, type BlockedOr, type InputValue } from '../engine/snow';
 import type { Traced } from '../engine/trace';
 
 export interface GeneratedLoad {
@@ -47,6 +47,27 @@ export function climate(p: Project): { Ss: InputValue; Sr: InputValue } {
   };
 }
 
+/** Entire roof width (m) for the Part 9 Cb rule: plan extent across the ridge for roofs; the smaller plan dimension for decks. */
+export function roofWidth(s: Surface): number {
+  if (s.role === 'roof') {
+    const r = (((s.ridgeDirection ?? 0) + 90) * Math.PI) / 180;
+    const c = s.polygon.map((q) => q.x * Math.cos(r) + q.y * Math.sin(r));
+    return (Math.max(...c) - Math.min(...c)) / 1000;
+  }
+  const xs = s.polygon.map((q) => q.x);
+  const ys = s.polygon.map((q) => q.y);
+  return Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 1000;
+}
+
+/** Snow on a surface by its rule set (S before Is). Part 4: 4.1.6.2 with the Sr cap. Part 9: 9.4.2.2. */
+export function surfaceSnow(p: Project, s: Surface, rule: 'part4' | 'part9' | null, pitch: number): BlockedOr<Traced> {
+  const cl = climate(p);
+  if (rule === 'part9') return snowPart9({ Ss: cl.Ss, Sr: cl.Sr, cb: part9Cb(), width: roofWidth(s), minimum: cvInput('snow.part9Minimum') });
+  const cb = cbInput(rule);
+  if (!cb) return { ok: false, blocked: `Choose the Cb rule set for ${s.label} (Part 4 basic or Part 9).` };
+  return snowFromFactors({ Ss: cl.Ss, Sr: cl.Sr, Cb: cb, Cw: cvInput('snow.Cw_default'), Ca: cvInput('snow.Ca_default'), csRule: csRule(s.slippery), slopeDeg: pitch, srCap: srCap() });
+}
+
 export function generatedLoads(p: Project): GeneratedLoad[] {
   const out: GeneratedLoad[] = [];
   for (const s of p.elements) {
@@ -61,6 +82,24 @@ export function generatedLoads(p: Project): GeneratedLoad[] {
         unverified: d.verified ? [] : [dIn.source],
       });
       const occ = OCCUPANCIES.find((o) => o.key === s.occupancy);
+      if (occ && (occ.key === 'deckPart9' || occ.key === 'deckPart4')) {
+        // Deck: the greater of the minimum and the snow load on the deck (treated as a flat roof under its rule set).
+        const rule = deckRule(occ.codeKey);
+        const snow = surfaceSnow(p, s, occ.key === 'deckPart9' ? 'part9' : 'part4', 0);
+        const IsU = cvInput('snow.Is_ULS_normal');
+        const blocked = !rule ? `Deck rule ${occ.codeKey} is blank.` : !snow.ok ? `${s.label} deck live load needs the snow load: ${snow.blocked}` : IsU.value === null ? 'Is (ULS) is blank.' : null;
+        let q: number | null = null;
+        const trace: Traced[] = [];
+        if (!blocked) {
+          const Sload = snow.ok ? snow.value.value * IsU.value! : 0;
+          q = Math.max(rule!.min, Sload);
+          if (snow.ok) trace.push(snow.value);
+          trace.push({ label: `Deck live load, ${occ.label}`, formula: `q = max(${rule!.min}, S·Is) = max(${rule!.min}, ${Sload.toFixed(3)})`, inputs: [], value: q, units: 'kPa', clause: occ.codeKey, unverified: rule!.verified ? [] : [occ.codeKey] });
+        }
+        const unv = [...(rule && !rule.verified ? [occ.codeKey] : []), ...(snow.ok ? snow.value.unverified : [])];
+        out.push({ load: gen(s, 'L', `${s.label} live (${occ.label})`, q, occ.codeKey), blocked, trace, unverified: unv });
+        continue;
+      }
       const lv = occ ? cvInput(occ.codeKey) : null;
       out.push({
         load: gen(s, 'L', `${s.label} live (${occ?.label ?? 'no occupancy'})`, lv?.value ?? null, occ?.codeKey ?? ''),
@@ -79,11 +118,7 @@ export function generatedLoads(p: Project): GeneratedLoad[] {
         trace: tr ? [tr] : [],
         unverified: d.verified ? [] : [dIn.source],
       });
-      const cl = climate(p);
-      const cb = cbInput(s.snowCbRule);
-      const res = cb
-        ? snowFromFactors({ Ss: cl.Ss, Sr: cl.Sr, Cb: cb, Cw: cvInput('snow.Cw_default'), Ca: cvInput('snow.Ca_default'), csRule: csRule(s.slippery), slopeDeg: pitch })
-        : ({ ok: false, blocked: `Choose the Cb rule set for ${s.label} (Part 4 basic or Part 9).` } as const);
+      const res = surfaceSnow(p, s, s.snowCbRule, pitch);
       out.push({
         load: gen(s, 'S', `${s.label} snow before Is (horizontal projection)`, res.ok ? res.value.value : null, 'OBC Div. B 4.1.6.2'),
         blocked: res.ok ? null : `${s.label}: ${res.blocked}`,

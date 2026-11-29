@@ -2,7 +2,7 @@
 
 Generated from `src/data/code-values.json` by `npm run verify-list`. Do not edit by hand.
 
-44 of 44 values still need verification.
+27 of 47 values still need verification.
 
 To verify one: check it against the purchased document, then tell Claude the key, the confirmed value and the date. Claude sets verified = true, verifiedBy and verifiedDate.
 
@@ -13,24 +13,7 @@ To verify one: check it against the purchased document, then tell Claude the key
 | `loads.liveResidential` | 1.9 | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (edition: to confirm) | Occupancy: dwelling units (floors inside dwellings) |
 | `loads.liveOtherOccupancies` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (edition: to confirm) | Fill in: attics, balconies, garages, decks as needed |
 | `loads.woodDensity` | 5 | kN/m3 | Assumption, n/a (edition: to confirm) | Self-weight of sawn lumber; conservative assumption, not a code value |
-| `loads.occupancy.atticLimited` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: attic with limited access. Blank until Baher enters it. |
-| `loads.occupancy.atticStorage` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: attic with storage. Blank until Baher enters it. |
-| `loads.occupancy.balcony` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: balcony. Blank until Baher enters it. |
-| `loads.occupancy.deck` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: deck. Blank until Baher enters it. |
-| `loads.occupancy.garage` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: garage. Blank until Baher enters it. |
-| `loads.occupancy.stairsDwelling` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (to confirm) (edition: to confirm) | Occupancy: stairs and corridors in a dwelling. Blank until Baher enters it. |
-| `snow.Cb_default` | 0.8 | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (edition: to confirm) | Basic roof snow factor for typical small roofs; check the larger-roof rule |
-| `snow.Cw_default` | 1 | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (edition: to confirm) | Wind exposure factor; reduced value allowed only for exposed sites |
-| `snow.Ca_default` | 1 | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (edition: to confirm) | Shape factor; drifts and steps use other values |
-| `snow.Cs_rule` | flatUpToDeg: 30<br>zeroAtDeg: 70<br>formula: (70 - slope)/40 between limits | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (edition: to confirm) | Slope factor for non-slippery roofs: 1.0 up to flatUpToDeg, 0 at zeroAtDeg, linear between |
-| `snow.Is_ULS_normal` | 1 | - | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.6.2.-A (edition: to confirm) | Importance factor, normal importance, strength |
-| `snow.Is_SLS_normal` | 0.9 | - | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.6.2.-A (edition: to confirm) | Importance factor, normal importance, serviceability |
-| `snow.climateByMunicipality` | **empty** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Climatic data (SB-1) (edition: to confirm) | Table of municipalities: { name: { Ss, Sr, source, verified, verifiedBy, verifiedDate } }. Ss and Sr in kPa. Empty until Baher adds rows. |
-| `snow.Cb_part9` | **missing** | - | 2024 OBC (O. Reg. 163/24) Div. B, 9.4.2.2 (from memory, to verify) (edition: to confirm) | Basic roof snow factor for Part 9 roofs. Baher recalls lower values than Part 4; blank until verified. |
-| `snow.Cs_rule_slippery` | **missing** | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (to confirm) (edition: to confirm) | Slope factor rule for slippery roofs, same form as Cs_rule: {flatUpToDeg, zeroAtDeg}. Blank until Baher enters it. |
-| `snow.largeRoofLimit` | **missing** | m | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (to confirm) (edition: to confirm) | Warn when a roof characteristic length exceeds this. The larger-roof formula is not built (DECISIONS.md). |
 | `snow.characteristicLengthRule` | **missing** | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (to confirm) (edition: to confirm) | How to compute the roof characteristic length. Blank until Baher gives it; the large-roof warning needs it. |
-| `combinations` | 1.4D<br>1.25D + 1.5L + 1.0S<br>1.25D + 1.5S + 0.5L<br>0.9D + 1.5L + 1.0S<br>0.9D + 1.5S + 0.5L | - | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.3.2.-A (edition: to confirm) | Gravity cases only. Companion factors (1.0S, 0.5L) are the least certain values here. 0.9D cases matter for uplift and cantilevers. Wind and earthquake cases added later. |
 | `loadDuration.standard` | 1 | - | CSA O86, 5.3.2 (edition: to confirm) | Standard term |
 | `loadDuration.permanent` | 0.65 | - | CSA O86, 5.3.2 (edition: to confirm) | Permanent, dead load only |
 | `loadDuration.deadDominantFormula` | a: 1<br>b: 0.5<br>min: 0.65 | - | CSA O86, 5.3.2 (edition: to confirm) | KD = a - b*log10(PL/PS), not less than min, when PL > PS |
@@ -57,4 +40,25 @@ To verify one: check it against the purchased document, then tell Claude the key
 
 ## Verified
 
-None yet.
+| Key | Value | By | Date |
+| --- | --- | --- | --- |
+| `loads.occupancy.atticLimited` | 0.5 | Baher | 2026-11-29 |
+| `loads.occupancy.atticStorage` | 1.4 | Baher | 2026-11-29 |
+| `loads.occupancy.balcony` | 4.8 | Baher | 2026-11-29 |
+| `loads.occupancy.garage` | 2.4 | Baher | 2026-11-29 |
+| `loads.occupancy.stairsDwelling` | 1.9 | Baher | 2026-11-29 |
+| `loads.occupancy.deckPart9` | min: 1.9<br>orSnow: true | Baher | 2026-11-29 |
+| `loads.occupancy.deckPart4` | min: 4.8<br>orSnow: true | Baher | 2026-11-29 |
+| `snow.Cb_default` | 0.8 | Baher | 2026-11-29 |
+| `snow.Cw_default` | 1 | Baher | 2026-11-29 |
+| `snow.Ca_default` | 1 | Baher | 2026-11-29 |
+| `snow.Cs_rule` | flatUpToDeg: 30<br>zeroAtDeg: 70 | Baher | 2026-11-29 |
+| `snow.Is_ULS_normal` | 1 | Baher | 2026-11-29 |
+| `snow.Is_SLS_normal` | 0.9 | Baher | 2026-11-29 |
+| `snow.climateByMunicipality` | Mississauga: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Mississauga Pearson: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Mississauga Port Credit: {"Ss":0.9,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Toronto Etobicoke: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Toronto North York: {"Ss":1.2,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Toronto Scarborough: {"Ss":1.2,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Toronto City Hall: {"Ss":0.9,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Brampton: {"Ss":1.3,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Oakville: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Milton: {"Ss":1.3,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Burlington: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Markham: {"Ss":1.3,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Richmond Hill: {"Ss":1.5,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"}<br>Vaughan Woodbridge: {"Ss":1.1,"Sr":0.4,"source":"SB-1 Table 2, 2024 OBC","verified":true,"verifiedBy":"Baher","verifiedDate":"2026-11-29"} | Baher | 2026-11-29 |
+| `snow.Cb_part9` | narrow: 0.45<br>wide: 0.55<br>widthLimit: 4.3 | Baher | 2026-11-29 |
+| `snow.Cs_rule_slippery` | flatUpToDeg: 15<br>zeroAtDeg: 60 | Baher | 2026-11-29 |
+| `snow.largeRoofLimit` | coefficient: 70 | Baher | 2026-11-29 |
+| `snow.part4SrCap` | true | Baher | 2026-11-29 |
+| `snow.part9Minimum` | 1 | Baher | 2026-11-29 |
+| `combinations` | 1.4D<br>1.25D + 1.5L + 1.0S<br>0.9D + 1.5L + 1.0S<br>1.25D + 1.5S + 1.0L<br>0.9D + 1.5S + 1.0L | Baher | 2026-11-29 |

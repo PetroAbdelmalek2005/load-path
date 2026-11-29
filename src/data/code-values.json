@@ -43,82 +43,101 @@
     },
     "occupancy": {
       "atticLimited": {
-        "value": null,
+        "value": 0.5,
         "units": "kPa",
         "source": {
           "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "Table 4.1.5.3"
         },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: attic with limited access. Blank until Baher enters it."
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Attic with limited access, no storage"
       },
       "atticStorage": {
-        "value": null,
+        "value": 1.4,
         "units": "kPa",
         "source": {
           "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "Table 4.1.5.3"
         },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: attic with storage. Blank until Baher enters it."
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Attic accessible by a stairway, residential (storage)"
       },
       "balcony": {
-        "value": null,
+        "value": 4.8,
         "units": "kPa",
         "source": {
           "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "Table 4.1.5.3"
         },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: balcony. Blank until Baher enters it."
-      },
-      "deck": {
-        "value": null,
-        "units": "kPa",
-        "source": {
-          "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
-        },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: deck. Blank until Baher enters it."
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Exterior balcony"
       },
       "garage": {
-        "value": null,
+        "value": 2.4,
         "units": "kPa",
         "source": {
           "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "Table 4.1.5.3"
         },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: garage. Blank until Baher enters it."
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Garage, vehicles not more than 4000 kg"
       },
       "stairsDwelling": {
-        "value": null,
+        "value": 1.9,
         "units": "kPa",
         "source": {
           "document": "2024 OBC (O. Reg. 163/24) Div. B",
-          "edition": "to confirm",
-          "ref": "Table 4.1.5.3 (to confirm)"
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "Table 4.1.5.3"
         },
-        "verified": false,
-        "verifiedBy": null,
-        "verifiedDate": null,
-        "note": "Occupancy: stairs and corridors in a dwelling. Blank until Baher enters it."
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Stairs and corridors in a dwelling"
+      },
+      "deckPart9": {
+        "value": {
+          "min": 1.9,
+          "orSnow": true
+        },
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "9.4.2.3"
+        },
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Deck, Part 9: the greater of the roof snow load and 1.9 kPa, only where the platform serves a single dwelling unit"
+      },
+      "deckPart4": {
+        "value": {
+          "min": 4.8,
+          "orSnow": true
+        },
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "2024, ontario.ca Compendium, checked against the code text",
+          "ref": "4.1.5.5"
+        },
+        "verified": true,
+        "verifiedBy": "Baher",
+        "verifiedDate": "2026-11-29",
+        "note": "Pedestrian exterior area, Part 4: the greater of the assembly live load (4.8 kPa) and the snow load"
       }
     }
   },
@@ -128,134 +147,255 @@
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
         "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Basic roof snow factor for typical small roofs; check the larger-roof rule"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Part 4 basic roof snow factor 0.8, valid for lc <= 70/Cw^2 (see snow.largeRoofLimit)"
     },
     "Cw_default": {
       "value": 1,
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
         "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Wind exposure factor; reduced value allowed only for exposed sites"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Wind exposure factor 1.0"
     },
     "Ca_default": {
       "value": 1,
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
         "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Shape factor; drifts and steps use other values"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Shape factor 1.0, uniform case"
     },
     "Cs_rule": {
       "value": {
         "flatUpToDeg": 30,
-        "zeroAtDeg": 70,
-        "formula": "(70 - slope)/40 between limits"
+        "zeroAtDeg": 70
       },
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
         "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Slope factor for non-slippery roofs: 1.0 up to flatUpToDeg, 0 at zeroAtDeg, linear between"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Non-slippery: 1.0 up to 30 deg, (70 - a)/40 up to 70 deg, 0 above"
     },
     "Is_ULS_normal": {
       "value": 1,
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "Table 4.1.6.2.-A"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "4.1.6.2 / Table 4.1.6.2.-A"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Importance factor, normal importance, strength"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Importance factor, Normal, ULS"
     },
     "Is_SLS_normal": {
       "value": 0.9,
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "Table 4.1.6.2.-A"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "4.1.6.2 / Table 4.1.6.2.-A"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Importance factor, normal importance, serviceability"
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Importance factor, Normal, SLS"
     },
     "climateByMunicipality": {
-      "value": {},
+      "value": {
+        "Mississauga": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Mississauga Pearson": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Mississauga Port Credit": {
+          "Ss": 0.9,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Toronto Etobicoke": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Toronto North York": {
+          "Ss": 1.2,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Toronto Scarborough": {
+          "Ss": 1.2,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Toronto City Hall": {
+          "Ss": 0.9,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Brampton": {
+          "Ss": 1.3,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Oakville": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Milton": {
+          "Ss": 1.3,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Burlington": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Markham": {
+          "Ss": 1.3,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Richmond Hill": {
+          "Ss": 1.5,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        },
+        "Vaughan Woodbridge": {
+          "Ss": 1.1,
+          "Sr": 0.4,
+          "source": "SB-1 Table 2, 2024 OBC",
+          "verified": true,
+          "verifiedBy": "Baher",
+          "verifiedDate": "2026-11-29"
+        }
+      },
       "units": "kPa",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "Climatic data (SB-1)"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "SB-1 Table 2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Table of municipalities: { name: { Ss, Sr, source, verified, verifiedBy, verifiedDate } }. Ss and Sr in kPa. Empty until Baher adds rows."
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Ss and Sr (kPa) per municipality. Each row carries its own source and verified flag."
     },
     "Cb_part9": {
-      "value": null,
-      "units": "-",
+      "value": {
+        "narrow": 0.45,
+        "wide": 0.55,
+        "widthLimit": 4.3
+      },
+      "units": "- (widthLimit in m)",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "9.4.2.2 (from memory, to verify)"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "9.4.2.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Basic roof snow factor for Part 9 roofs. Baher recalls lower values than Part 4; blank until verified."
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Part 9: S = Cb Ss + Sr. Cb 0.45 if the entire roof width <= 4.3 m, else 0.55. No Cs, no Sr cap."
     },
     "Cs_rule_slippery": {
-      "value": null,
+      "value": {
+        "flatUpToDeg": 15,
+        "zeroAtDeg": 60
+      },
       "units": "-",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "4.1.6.2 (to confirm)"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Slope factor rule for slippery roofs, same form as Cs_rule: {flatUpToDeg, zeroAtDeg}. Blank until Baher enters it."
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Slippery, unobstructed: 1.0 up to 15 deg, (60 - a)/45 up to 60 deg, 0 above"
     },
     "largeRoofLimit": {
-      "value": null,
-      "units": "m",
+      "value": {
+        "coefficient": 70
+      },
+      "units": "m (limit = coefficient / Cw^2)",
       "source": {
         "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "4.1.6.2 (to confirm)"
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "4.1.6.2"
       },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Warn when a roof characteristic length exceeds this. The larger-roof formula is not built (DECISIONS.md)."
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Cb = 0.8 applies while lc <= 70/Cw^2 (m). Larger roofs need the larger-roof rule, not built."
     },
     "characteristicLengthRule": {
       "value": null,
@@ -269,6 +409,32 @@
       "verifiedBy": null,
       "verifiedDate": null,
       "note": "How to compute the roof characteristic length. Blank until Baher gives it; the large-roof warning needs it."
+    },
+    "part4SrCap": {
+      "value": true,
+      "units": "-",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "4.1.6.2"
+      },
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Part 4 only: Sr is capped at Ss(Cb Cw Cs Ca)"
+    },
+    "part9Minimum": {
+      "value": 1,
+      "units": "kPa",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "2024, ontario.ca Compendium, checked against the code text",
+        "ref": "9.4.2.2"
+      },
+      "verified": true,
+      "verifiedBy": "Baher",
+      "verifiedDate": "2026-11-29",
+      "note": "Part 9: S not less than 1 kPa"
     }
   },
   "combinations": {
@@ -286,34 +452,34 @@
         "S": 1
       },
       {
-        "name": "1.25D + 1.5S + 0.5L",
-        "D": 1.25,
-        "L": 0.5,
-        "S": 1.5
-      },
-      {
         "name": "0.9D + 1.5L + 1.0S",
         "D": 0.9,
         "L": 1.5,
         "S": 1
       },
       {
-        "name": "0.9D + 1.5S + 0.5L",
+        "name": "1.25D + 1.5S + 1.0L",
+        "D": 1.25,
+        "L": 1,
+        "S": 1.5
+      },
+      {
+        "name": "0.9D + 1.5S + 1.0L",
         "D": 0.9,
-        "L": 0.5,
+        "L": 1,
         "S": 1.5
       }
     ],
     "units": "-",
     "source": {
       "document": "2024 OBC (O. Reg. 163/24) Div. B",
-      "edition": "to confirm",
+      "edition": "2024, ontario.ca Compendium, checked against the code text",
       "ref": "Table 4.1.3.2.-A"
     },
-    "verified": false,
-    "verifiedBy": null,
-    "verifiedDate": null,
-    "note": "Gravity cases only. Companion factors (1.0S, 0.5L) are the least certain values here. 0.9D cases matter for uplift and cantilevers. Wind and earthquake cases added later."
+    "verified": true,
+    "verifiedBy": "Baher",
+    "verifiedDate": "2026-11-29",
+    "note": "Gravity cases 1 to 3. Case 3 companion live load is 1.0L. 0.9D applies where dead load resists uplift (4.1.3.2.(5)). Wind and earthquake later."
   },
   "loadDuration": {
     "standard": {

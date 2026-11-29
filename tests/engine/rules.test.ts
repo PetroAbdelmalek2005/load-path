@@ -117,8 +117,10 @@ describe('Safeguards', () => {
   it('every result lists its unverified code values', () => {
     const res = runMember(member(4, [sup('A', 0), sup('B', 4)], [udl('L', 2, 0, 4)]), cv);
     expect(res.checks.bending.unverified).toEqual(
-      expect.arrayContaining(['resistanceFactors.bending', 'sawnLumber.specifiedStrengths', 'sawnLumber.sizeFactorBendingShear', 'combinations']),
+      expect.arrayContaining(['resistanceFactors.bending', 'sawnLumber.specifiedStrengths', 'sawnLumber.sizeFactorBendingShear']),
     );
+    // Combinations were verified by Baher on 2026-11-29, so they drop off the list.
+    expect(res.checks.bending.unverified).not.toContain('combinations');
   });
 });
 

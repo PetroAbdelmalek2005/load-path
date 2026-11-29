@@ -4,7 +4,7 @@
 import type { AreaLoad, Element, Load, LineLoadM, Opening, Pattern, Project, Pt, Surface, Wall } from './types';
 import { dist, openingEnds, pointInPolygon, sortedLevels, type SectionTable } from './geometry';
 import { generatedLoads, type GeneratedLoad } from './generated';
-import { FIRST_JOIST_OFFSET, MIN_JOISTS_SMEARED } from './loadValues';
+import { entry, FIRST_JOIST_OFFSET, MIN_JOISTS_SMEARED } from './loadValues';
 import { buildMesh, solveLoadSet } from '../engine/solver/beam';
 import { postGeometry } from './geometry';
 
@@ -379,6 +379,13 @@ export function distribute(p: Project, tables: SectionTable, density: number): D
     if (e.role === 'floor' && !supportLevel) {
       blocked = `${e.label} is on the lowest level (on grade): its loads go straight to the ground and are not distributed.`;
       warnings.push(blocked);
+    }
+    if (e.role === 'roof' && e.snowCbRule === 'part4') {
+      const lim = entry('snow.largeRoofLimit')?.value as { coefficient?: number } | null | undefined;
+      const rule = entry('snow.characteristicLengthRule')?.value;
+      const cw = entry('snow.Cw_default')?.value as number | null | undefined;
+      if (rule === null || rule === undefined || !lim?.coefficient || typeof cw !== 'number')
+        warnings.push(`${e.label}: large-roof check not run. Cb = 0.8 holds only while lc <= ${lim?.coefficient ?? '?'}/Cw² m; the rule for lc (snow.characteristicLengthRule) is blank.`);
     }
     if (e.role === 'roof' && (e.pitch ?? 0) > 0) {
       warnings.push(`${e.label}: thrust not checked (not built yet).`);
