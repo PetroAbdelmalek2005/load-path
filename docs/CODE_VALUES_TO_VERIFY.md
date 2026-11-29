@@ -11,7 +11,6 @@ To verify one: check it against the purchased document, then tell Claude the key
 | Key | Value | Units | Source | Note |
 | --- | --- | --- | --- | --- |
 | `loads.liveResidential` | 1.9 | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (edition: to confirm) | Occupancy: dwelling units (floors inside dwellings) |
-| `loads.liveOtherOccupancies` | **missing** | kPa | 2024 OBC (O. Reg. 163/24) Div. B, Table 4.1.5.3 (edition: to confirm) | Fill in: attics, balconies, garages, decks as needed |
 | `loads.woodDensity` | 5 | kN/m3 | Assumption, n/a (edition: to confirm) | Self-weight of sawn lumber; conservative assumption, not a code value |
 | `snow.characteristicLengthRule` | **missing** | - | 2024 OBC (O. Reg. 163/24) Div. B, 4.1.6.2 (to confirm) (edition: to confirm) | How to compute the roof characteristic length. Blank until Baher gives it; the large-roof warning needs it. |
 | `loadDuration.standard` | 1 | - | CSA O86, 5.3.2 (edition: to confirm) | Standard term |
@@ -34,6 +33,7 @@ To verify one: check it against the purchased document, then tell Claude the key
 | `sawnLumber.bearingSizeFactorKZcp` | 1 | - | CSA O86, 6.5.7 (to confirm) (edition: to confirm) | Size factor for bearing KZcp. 1.0 is conservative per Baher 2026-11-23 |
 | `sawnLumber.serviceConditionKS` | fb: 1<br>fv: 1<br>fc: 1<br>fcp: 1<br>E: 1 | - | CSA O86, service condition factor table (to confirm) (edition: to confirm) | Dry service. Wet service needs lower values; the app warns when a member is marked wet or exterior |
 | `sawnLumber.treatmentFactorKT` | 1 | - | CSA O86, treatment factor table (to confirm) (edition: to confirm) | Untreated wood |
+| `sawnLumber.part9MinBearing` | **missing** | mm | 2024 OBC (O. Reg. 163/24) Div. B, 9.23.8.1 (to confirm) (edition: to confirm) | Part 9 minimum bearing length. Blank until Baher enters it; the partial-bearing warning uses it once filled. |
 | `serviceability.deflectionLiveOrSnow` | 360 | span/ | 2024 OBC (O. Reg. 163/24) Div. B, Table 9.4.3.1 / project criteria (edition: to confirm) | Default L/360; engineer may change per project |
 | `serviceability.deflectionTotal` | 240 | span/ | Project criteria, n/a (edition: to confirm) | Default L/240 |
 | `serviceability.combinations` | liveSnow: {"D":0,"L":1,"S":1}<br>total: {"D":1,"L":1,"S":1} | - | Project criteria, Baher decision 2026-11-23 (edition: to confirm) | Specified-load cases for deflection. Snow uses the SLS importance factor. 1.0L + 1.0S together is conservative |

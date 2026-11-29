@@ -15,19 +15,6 @@
       "verifiedDate": null,
       "note": "Occupancy: dwelling units (floors inside dwellings)"
     },
-    "liveOtherOccupancies": {
-      "value": null,
-      "units": "kPa",
-      "source": {
-        "document": "2024 OBC (O. Reg. 163/24) Div. B",
-        "edition": "to confirm",
-        "ref": "Table 4.1.5.3"
-      },
-      "verified": false,
-      "verifiedBy": null,
-      "verifiedDate": null,
-      "note": "Fill in: attics, balconies, garages, decks as needed"
-    },
     "woodDensity": {
       "value": 5,
       "units": "kN/m3",
@@ -805,6 +792,19 @@
       "verifiedBy": null,
       "verifiedDate": null,
       "note": "Untreated wood"
+    },
+    "part9MinBearing": {
+      "value": null,
+      "units": "mm",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "to confirm",
+        "ref": "9.23.8.1 (to confirm)"
+      },
+      "verified": false,
+      "verifiedBy": null,
+      "verifiedDate": null,
+      "note": "Part 9 minimum bearing length. Blank until Baher enters it; the partial-bearing warning uses it once filled."
     }
   },
   "serviceability": {

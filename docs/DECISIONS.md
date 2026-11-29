@@ -4,6 +4,8 @@ Every engineering assumption and design decision, with the reason. Newest at the
 
 | Date | Decision | Reason | Revisit when |
 | --- | --- | --- | --- |
+| 2026-11-29 | Deleted loads.liveOtherOccupancies (old placeholder replaced by the occupancy entries). Added blank sawnLumber.part9MinBearing (OBC 9.23.8.1, to confirm) for the M4 partial-bearing warning | Baher, 2026-11-29 | Never |
+| 2026-11-29 | Part 9 snow: S = Cb·Ss + Sr with no importance factor at ULS or SLS; the 1 kPa minimum applies to Part 9 roofs only, on that S | Baher answer Q5 | Never |
 | 2026-11-29 | Code values filled and verified by Baher (2024 OBC, ontario.ca Compendium, checked against the code text): SB-1 Table 2 climate for 14 locations; Part 4 snow (Is, Cb 0.8 for lc <= 70/Cw², Cw, Ca, Cs non-slippery and slippery, Sr cap); Part 9 snow (Cb 0.45/0.55 by 4.3 m roof width, 1 kPa minimum); live loads (attic storage 1.4, attic limited 0.5, balcony 4.8, garage 2.4, stairs 1.9); deck rules (Part 9: max(1.9, snow), single dwelling unit; Part 4: max(4.8, snow)); combinations (case 3 companion 1.0L, fixing the seed's 0.5L) | Baher, 2026-11-29 | Code edition changes |
 | 2026-11-29 | Part 4 snow caps Sr at Ss(Cb·Cw·Cs·Ca) (code value snow.part4SrCap). Part 9 snow is S = Cb·Ss + Sr with no Cs and no Sr cap, not less than 1 kPa | OBC 4.1.6.2 and 9.4.2.2 per Baher | Never |
 | 2026-11-29 | "Entire roof width" for the Part 9 Cb: the roof's plan extent measured across the ridge (perpendicular to the ridge direction). For a deck: the smaller plan dimension | Claude's reading, for Baher to confirm | Baher confirms |
