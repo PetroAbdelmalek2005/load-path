@@ -119,8 +119,8 @@ describe('Safeguards', () => {
     expect(res.checks.bending.unverified).toEqual(
       expect.arrayContaining(['resistanceFactors.bending', 'sawnLumber.specifiedStrengths', 'sawnLumber.sizeFactorBendingShear']),
     );
-    // Combinations were verified by Baher on 2026-11-29, so they drop off the list.
-    expect(res.checks.bending.unverified).not.toContain('combinations');
+    // Engine tests use the TEST DATA fixture, where every value is unverified.
+    expect(res.checks.bending.unverified).toContain('combinations');
   });
 });
 

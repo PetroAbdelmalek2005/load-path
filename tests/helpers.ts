@@ -1,7 +1,9 @@
 import { buildCodeValues, projectDefaults } from '../src/model/codeValues';
+import testData from './fixtures/code-values.test-data.json';
 import type { MemberInput, MemberLoad, Pattern, Support, SupportType } from '../src/engine/types';
 
-export const cv = buildCodeValues();
+/** Engine tests use TEST DATA fixtures, not src/data/code-values.json (Baher, 2026-11-29). */
+export const cv = buildCodeValues(testData);
 export const settings = (() => {
   const d = projectDefaults();
   return { cantileverDeflectionMultiplier: d.cantileverDeflectionMultiplier, defaultBearingLength: d.defaultBearingLength, maxSpans: d.maxSpans };
