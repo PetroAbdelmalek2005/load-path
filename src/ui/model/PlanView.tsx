@@ -108,6 +108,7 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     };
     for (const e of els) {
       if (e.kind === 'post') consider(e, Math.max(0, dist(w, e.at) - 60));
+      else if (e.kind === 'rafter') consider(e, dist(w, nearestOnSegment(w, e.a, e.b).pt) + tol * 0.4);
       else if (e.kind === 'wall' || e.kind === 'beam') {
         const half = e.kind === 'wall' ? e.thickness / 2 : (e.section.plies * tables.plyThickness) / 2;
         consider(e, Math.max(0, dist(w, nearestOnSegment(w, e.a, e.b).pt) - half) + (e.kind === 'wall' ? tol * 0.3 : 0));
@@ -412,6 +413,15 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
         </g>
       );
     }
+    if (e.kind === 'rafter') {
+      const sa = toS(e.a);
+      const sb = toS(e.b);
+      return (
+        <g key={e.id} {...common}>
+          <line x1={sa.x} y1={sa.y} x2={sb.x} y2={sb.y} className={`rafter ${sel ? 'sel' : ''}`} />
+        </g>
+      );
+    }
     if (e.kind === 'opening') {
       const wall = shown.elements.find((x): x is Wall => x.id === e.wallId);
       if (!wall) return null;
@@ -430,7 +440,7 @@ export function PlanView({ readOnly }: { readOnly: boolean }) {
     return null;
   };
 
-  const order = (e: Element) => ({ surface: 0, wall: 1, opening: 2, beam: 3, post: 4 })[e.kind];
+  const order = (e: Element) => ({ surface: 0, wall: 1, opening: 2, rafter: 3, beam: 4, post: 5 })[e.kind];
   const sortedEls = [...els].sort((a, b) => order(a) - order(b));
 
   const last = chain[chain.length - 1];

@@ -1,13 +1,35 @@
 // Save and open project files. A file is only accepted after full validation; a bad file never replaces the model.
 import { APP_ID, SCHEMA_VERSION, type ModelGate, type Project, type SavedFile } from './types';
 import { validateProject } from './validate';
+import { defaultLoadSettings } from './edits';
 
 export function serialize(project: Project, gate: ModelGate): string {
   const file: SavedFile = { app: APP_ID, schemaVersion: SCHEMA_VERSION, savedAt: new Date().toISOString(), gate, project };
   return JSON.stringify(file, null, 1);
 }
 
-export type OpenResult = { ok: true; file: SavedFile } | { ok: false; error: string };
+export type OpenResult = { ok: true; file: SavedFile; notice?: string } | { ok: false; error: string };
+
+/** Convert an older project to the current format. Works on a copy; the input is not changed. */
+export function migrate(project: unknown, from: number): unknown {
+  const p = JSON.parse(JSON.stringify(project)) as Record<string, unknown> & { elements?: Record<string, unknown>[] };
+  if (from < 2) {
+    p.loadSettings = defaultLoadSettings();
+    p.loads = [];
+    for (const e of p.elements ?? []) {
+      if (e.kind === 'wall') e.foundation = false;
+      if (e.kind === 'beam') e.carries = 'floor';
+      if (e.kind === 'surface') {
+        e.occupancy = e.role === 'floor' ? 'dwelling' : null;
+        e.deadOverride = null;
+        e.snowCbRule = null;
+        e.slippery = false;
+        e.ridgeType = null;
+      }
+    }
+  }
+  return p;
+}
 
 export function parseFile(text: string): OpenResult {
   let data: unknown;
@@ -24,11 +46,16 @@ export function parseFile(text: string): OpenResult {
       ok: false,
       error: `This file was saved by a newer version of Spanwise (format ${f.schemaVersion}; this app reads up to ${SCHEMA_VERSION}). Update the app to open it. Nothing was changed.`,
     };
-  if (f.schemaVersion < SCHEMA_VERSION)
-    return { ok: false, error: `This file uses an older format (${f.schemaVersion}) that this version cannot convert. Nothing was changed.` };
-  const errors = validateProject(f.project);
+  let notice: string | undefined;
+  let project = f.project as unknown;
+  if (f.schemaVersion < 1) return { ok: false, error: `This file uses an older format (${f.schemaVersion}) that this version cannot convert. Nothing was changed.` };
+  if (f.schemaVersion < SCHEMA_VERSION) {
+    project = migrate(project, f.schemaVersion);
+    notice = `Converted from file format ${f.schemaVersion} to ${SCHEMA_VERSION}. Your original file is unchanged; save to keep the new format.`;
+  }
+  const errors = validateProject(project);
   if (errors.length) return { ok: false, error: `The file failed validation, so nothing was changed:\n• ${errors.slice(0, 8).join('\n• ')}` };
-  return { ok: true, file: { ...(f as SavedFile), gate: f.gate === 'confirmed' ? 'confirmed' : 'unconfirmed' } };
+  return { ok: true, notice, file: { ...(f as SavedFile), schemaVersion: SCHEMA_VERSION, project: project as SavedFile['project'], gate: f.gate === 'confirmed' ? 'confirmed' : 'unconfirmed' } };
 }
 
 // ---------- Browser autosave (IndexedDB). Every call tolerates a blocked or missing database. ----------

@@ -13,7 +13,7 @@
       "verified": false,
       "verifiedBy": null,
       "verifiedDate": null,
-      "note": "Floor live load inside dwelling units"
+      "note": "Occupancy: dwelling units (floors inside dwellings)"
     },
     "liveOtherOccupancies": {
       "value": null,
@@ -40,6 +40,86 @@
       "verifiedBy": null,
       "verifiedDate": null,
       "note": "Self-weight of sawn lumber; conservative assumption, not a code value"
+    },
+    "occupancy": {
+      "atticLimited": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: attic with limited access. Blank until Baher enters it."
+      },
+      "atticStorage": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: attic with storage. Blank until Baher enters it."
+      },
+      "balcony": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: balcony. Blank until Baher enters it."
+      },
+      "deck": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: deck. Blank until Baher enters it."
+      },
+      "garage": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: garage. Blank until Baher enters it."
+      },
+      "stairsDwelling": {
+        "value": null,
+        "units": "kPa",
+        "source": {
+          "document": "2024 OBC (O. Reg. 163/24) Div. B",
+          "edition": "to confirm",
+          "ref": "Table 4.1.5.3 (to confirm)"
+        },
+        "verified": false,
+        "verifiedBy": null,
+        "verifiedDate": null,
+        "note": "Occupancy: stairs and corridors in a dwelling. Blank until Baher enters it."
+      }
     }
   },
   "snow": {
@@ -97,7 +177,7 @@
       "verified": false,
       "verifiedBy": null,
       "verifiedDate": null,
-      "note": "Slope factor for non-slippery roofs; slippery roofs differ"
+      "note": "Slope factor for non-slippery roofs: 1.0 up to flatUpToDeg, 0 at zeroAtDeg, linear between"
     },
     "Is_ULS_normal": {
       "value": 1,
@@ -136,7 +216,59 @@
       "verified": false,
       "verifiedBy": null,
       "verifiedDate": null,
-      "note": "Fill in Ss and Sr per municipality served"
+      "note": "Table of municipalities: { name: { Ss, Sr, source, verified, verifiedBy, verifiedDate } }. Ss and Sr in kPa. Empty until Baher adds rows."
+    },
+    "Cb_part9": {
+      "value": null,
+      "units": "-",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "to confirm",
+        "ref": "9.4.2.2 (from memory, to verify)"
+      },
+      "verified": false,
+      "verifiedBy": null,
+      "verifiedDate": null,
+      "note": "Basic roof snow factor for Part 9 roofs. Baher recalls lower values than Part 4; blank until verified."
+    },
+    "Cs_rule_slippery": {
+      "value": null,
+      "units": "-",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "to confirm",
+        "ref": "4.1.6.2 (to confirm)"
+      },
+      "verified": false,
+      "verifiedBy": null,
+      "verifiedDate": null,
+      "note": "Slope factor rule for slippery roofs, same form as Cs_rule: {flatUpToDeg, zeroAtDeg}. Blank until Baher enters it."
+    },
+    "largeRoofLimit": {
+      "value": null,
+      "units": "m",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "to confirm",
+        "ref": "4.1.6.2 (to confirm)"
+      },
+      "verified": false,
+      "verifiedBy": null,
+      "verifiedDate": null,
+      "note": "Warn when a roof characteristic length exceeds this. The larger-roof formula is not built (DECISIONS.md)."
+    },
+    "characteristicLengthRule": {
+      "value": null,
+      "units": "-",
+      "source": {
+        "document": "2024 OBC (O. Reg. 163/24) Div. B",
+        "edition": "to confirm",
+        "ref": "4.1.6.2 (to confirm)"
+      },
+      "verified": false,
+      "verifiedBy": null,
+      "verifiedDate": null,
+      "note": "How to compute the roof characteristic length. Blank until Baher gives it; the large-roof warning needs it."
     }
   },
   "combinations": {

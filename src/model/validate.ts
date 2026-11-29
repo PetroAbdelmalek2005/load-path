@@ -15,6 +15,8 @@ export function validateProject(p: unknown): string[] {
   if (!pr.defaults || typeof pr.defaults !== 'object') errs.push('Drawing defaults are missing.');
   if (!Array.isArray(pr.levels) || pr.levels.length === 0) errs.push('The project has no levels.');
   if (!Array.isArray(pr.elements)) errs.push('The element list is missing.');
+  if (!Array.isArray(pr.loads)) errs.push('The load list is missing.');
+  if (!pr.loadSettings || typeof pr.loadSettings !== 'object') errs.push('Load settings are missing.');
   if (errs.length) return errs;
   const ids = new Set<string>();
   const levelIds = new Set<string>();
@@ -46,6 +48,9 @@ export function validateProject(p: unknown): string[] {
       case 'surface':
         if (!Array.isArray(e.polygon) || e.polygon.length < 3 || !e.polygon.every(isPt) || !isNum(e.spanDirection)) errs.push(`${where} has missing values.`);
         break;
+      case 'rafter':
+        if (!isPt(e.a) || !isPt(e.b) || !isSec(e.section) || !isNum(e.elevA) || !isNum(e.elevB) || !isNum(e.spacing)) errs.push(`${where} has missing values.`);
+        break;
       case 'opening':
         if (typeof e.wallId !== 'string' || !isNum(e.offset) || !isNum(e.width)) errs.push(`${where} has missing values.`);
         break;
@@ -60,6 +65,17 @@ export function validateProject(p: unknown): string[] {
     if (e.kind === 'opening' && e.headerId && byId.get(e.headerId)?.kind !== 'beam') errs.push(`Opening ${e.label} links to a missing header.`);
     if (e.kind === 'post' && e.supportsId && byId.get(e.supportsId)?.kind !== 'beam') errs.push(`Post ${e.label} links to a missing beam.`);
     if (e.kind === 'post' && e.baseId && !['wall', 'beam'].includes(byId.get(e.baseId)?.kind ?? '')) errs.push(`Post ${e.label} stands on a missing element.`);
+  }
+  for (const l of pr.loads) {
+    const w = `Load ${l?.label ?? '?'}`;
+    if (typeof l.id !== 'string' || ids.has(l.id)) errs.push(`${w} has a missing or duplicate ID.`);
+    ids.add(l.id);
+    if (!levelIds.has(l.levelId)) errs.push(`${w} is on a level that does not exist.`);
+    if (!['D', 'L', 'S'].includes(l.pattern)) errs.push(`${w} has no load type.`);
+    const ref = (id: string | null | undefined, kinds: string[]) => !id || kinds.includes(byId.get(id)?.kind ?? '');
+    if (l.shape === 'area' && byId.get(l.surfaceId)?.kind !== 'surface') errs.push(`${w} is on a missing surface.`);
+    if ((l.shape === 'line' || l.shape === 'point') && (!ref(l.memberId, ['beam', 'wall', 'rafter']) || !ref(l.surfaceId, ['surface']))) errs.push(`${w} links to a missing element.`);
+    if (l.shape === 'moment' && !ref(l.memberId, ['beam', 'rafter'])) errs.push(`${w} links to a missing member.`);
   }
   return errs;
 }

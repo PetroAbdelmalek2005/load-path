@@ -1,5 +1,5 @@
 // Edit operations on a Project draft (used inside immer). Each one is a pure change to the draft.
-import type { Beam, DrawingDefaults, Element, ElementKind, Level, Opening, Post, Project, Pt, SectionRef, Surface, SurfaceRole, Wall } from './types';
+import type { Beam, DrawingDefaults, Element, ElementKind, Level, Load, LoadSettings, Opening, Post, Project, Pt, SectionRef, Sourced, Surface, SurfaceRole, Wall } from './types';
 import { beamTop, beamsThrough, headerEnds, headerTop, levelOf, lengthOf, sortedLevels, type SectionTable } from './geometry';
 
 let seq = 0;
@@ -9,7 +9,7 @@ export function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${seq.toString(36)}${rnd}`;
 }
 
-const PREFIX: Record<ElementKind | 'header' | 'roof', string> = { wall: 'W', beam: 'B', post: 'P', surface: 'F', opening: 'O', header: 'H', roof: 'R' };
+const PREFIX: Record<ElementKind | 'header' | 'roof' | 'ridge', string> = { wall: 'W', beam: 'B', post: 'P', surface: 'F', opening: 'O', header: 'H', roof: 'R', rafter: 'RF', ridge: 'RB' };
 
 export function nextLabel(p: Project, key: keyof typeof PREFIX): string {
   const pre = PREFIX[key];
@@ -39,6 +39,12 @@ export function defaultDrawing(): DrawingDefaults {
   };
 }
 
+export const blankSourced = (): Sourced => ({ value: null, source: '', verified: false });
+
+export function defaultLoadSettings(): LoadSettings {
+  return { deadFloor: blankSourced(), deadRoof: blankSourced(), deadWall: blankSourced(), municipality: null, climateOverride: null };
+}
+
 export function newProject(name = 'New project'): Project {
   return {
     id: newId('prj'),
@@ -46,6 +52,8 @@ export function newProject(name = 'New project'): Project {
     defaults: defaultDrawing(),
     levels: [{ id: newId('lvl'), name: 'Ground floor', elevation: 0, wallHeight: 2470, floorDepth: 300 }],
     elements: [],
+    loadSettings: defaultLoadSettings(),
+    loads: [],
   };
 }
 
@@ -94,6 +102,27 @@ export function copyLevel(p: Project, levelId: string, where: 'above' | 'below',
     }
     p.elements.push(c);
   }
+  // Loads on the copied level follow the copy when everything they sit on was copied.
+  for (const l of p.loads.filter((x) => x.levelId === levelId)) {
+    const c = JSON.parse(JSON.stringify(l)) as Load;
+    c.id = newId('load');
+    c.levelId = lvl.id;
+    c.reviewedBasis = null;
+    if (c.shape === 'area') {
+      if (!map.has(c.surfaceId)) continue;
+      c.surfaceId = map.get(c.surfaceId)!;
+    } else {
+      const m = 'memberId' in c ? c.memberId : null;
+      const sf = 'surfaceId' in c ? c.surfaceId : null;
+      if ((m && !map.has(m)) || (sf && !map.has(sf))) continue;
+      if (c.shape === 'moment') c.memberId = map.get(c.memberId)!;
+      else {
+        c.memberId = c.memberId ? map.get(c.memberId)! : null;
+        c.surfaceId = c.surfaceId ? map.get(c.surfaceId)! : null;
+      }
+    }
+    p.loads.push(c);
+  }
   syncDerived(p, tables);
   return lvl;
 }
@@ -103,6 +132,7 @@ export function deleteLevel(p: Project, levelId: string): void {
   const ids = p.elements.filter((e) => e.levelId === levelId).map((e) => e.id);
   for (const id of ids) if (p.elements.some((e) => e.id === id)) deleteElement(p, id);
   p.levels = p.levels.filter((l) => l.id !== levelId);
+  p.loads = p.loads.filter((l) => l.levelId !== levelId);
 }
 
 // ---------- Elements ----------
@@ -121,6 +151,7 @@ export function addWall(p: Project, levelId: string, a: Pt, b: Pt, over: Partial
     studSpacing: d.studSpacing,
     plates: d.plates,
     bearing: false,
+    foundation: false,
     ...over,
     id: newId('wall'),
   };
@@ -142,6 +173,7 @@ export function addBeam(p: Project, levelId: string, a: Pt, b: Pt, tables: Secti
     bearingA: null,
     bearingB: null,
     openingId: null,
+    carries: 'floor',
     ...over,
     id: newId('beam'),
   };
@@ -182,6 +214,11 @@ export function addSurface(p: Project, levelId: string, role: SurfaceRole, polyg
     joistSpacing: null,
     pitch: role === 'roof' ? 0 : null,
     ridgeDirection: role === 'roof' ? 0 : null,
+    occupancy: role === 'floor' ? 'dwelling' : null,
+    deadOverride: null,
+    snowCbRule: null,
+    slippery: false,
+    ridgeType: null,
     ...over,
     id: newId('surface'),
   };
@@ -223,6 +260,7 @@ export function addOpening(p: Project, wallId: string, offset: number, width: nu
     bearingA: d.headerBearing,
     bearingB: d.headerBearing,
     openingId: o.id,
+    carries: 'floor',
     notes: `Created with opening ${o.label}. Default section and one jack stud (${d.headerBearing} mm bearing) each end, assumed.`,
     id: newId('beam'),
   };
@@ -246,7 +284,7 @@ export function updateElement(p: Project, id: string, patch: Partial<Element>, t
 export function moveElement(p: Project, id: string, dx: number, dy: number, tables: SectionTable): void {
   const e = findEl(p, id);
   const mv = (q: Pt) => ({ x: q.x + dx, y: q.y + dy });
-  if (e.kind === 'wall' || e.kind === 'beam') {
+  if (e.kind === 'wall' || e.kind === 'beam' || e.kind === 'rafter') {
     e.a = mv(e.a);
     e.b = mv(e.b);
   } else if (e.kind === 'post') e.at = mv(e.at);
@@ -272,7 +310,13 @@ export function deleteElement(p: Project, id: string): void {
     }
   }
   if (e.kind === 'opening' && e.headerId) gone.add(e.headerId);
+  if (e.kind === 'surface') for (const r of p.elements) if (r.kind === 'rafter' && r.surfaceId === id) gone.add(r.id);
   p.elements = p.elements.filter((x) => !gone.has(x.id));
+  p.loads = p.loads.filter((l) => {
+    if (l.shape === 'area') return !gone.has(l.surfaceId);
+    if (l.shape === 'moment') return !gone.has(l.memberId);
+    return !(l.memberId && gone.has(l.memberId)) && !(l.surfaceId && gone.has(l.surfaceId));
+  });
   for (const x of p.elements) {
     if (x.kind === 'post') {
       if (x.baseId && gone.has(x.baseId)) x.baseId = null;

@@ -19,5 +19,15 @@
     "value": 6,
     "units": "spans",
     "note": "Every on/off span pattern is run up to this many spans (2^n cases). Above it the engine stops and warns. Baher decision 2026-11-23."
+  },
+  "minJoistsForSmearedLoad": {
+    "value": 4,
+    "units": "joists",
+    "note": "Warn when a beam or header carries fewer joists than this along its span: discrete joist reactions can govern over a uniform load. ASSUMPTION for Baher to confirm (DECISIONS.md 2026-11-29)."
+  },
+  "firstJoistOffset": {
+    "value": 0,
+    "units": "mm",
+    "note": "Joists are placed from the surface edge (smallest coordinate across the span) at the joist spacing, starting at this offset. Used for line loads across joists. Baher may change per surface later."
   }
 }

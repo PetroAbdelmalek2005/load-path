@@ -202,3 +202,4 @@ svg.plan.tool-select { cursor: default; }
 fieldset.plain { border: none; padding: 0; margin: 0; min-width: 0; }
 textarea { font: inherit; color: var(--text); background: var(--input-bg); border: 1px solid var(--line); border-radius: 5px; padding: 5px 6px; width: 100%; }
 ul.items, ol.history { margin: 0; padding-left: 18px; max-height: 220px; overflow: auto; }
+.rafter { stroke: var(--el-existing); stroke-width: 1.2; }
