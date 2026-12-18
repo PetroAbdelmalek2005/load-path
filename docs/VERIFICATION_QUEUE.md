@@ -52,6 +52,7 @@ Last updated: 2026-12-18 (Milestone 5.1–5.4).
 | C13 | Show FAIL first when also blocked. House-wide errors or missing loads block approval of screened members, and assumptions elsewhere prevent PASS. | M5.1 |
 | C14 | Allow a blocked section only as assumed geometry. Disable failed choices in Design. Reconfirm after edits. | M5.3 |
 | C15 | Clear acknowledgements on any edit, confirmation change or reload. | M5.4 |
+| C16 | Gable practice inputs listed in DECISIONS, including bracing, plate species, roof ties and M4-B test loads. For demonstration only. | Gable demo |
 
 ## D. Hand checks to run when you test
 

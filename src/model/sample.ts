@@ -1,5 +1,6 @@
 // Example house for trying the app: basement and ground floor, 8.0 m × 6.0 m, a centre beam on two posts.
 // All elements are assumed. Not a real project.
+import { applyGable } from './roof';
 import { addBeam, addLevel, addOpening, addPost, addSurface, addWall, newProject } from './edits';
 import type { SectionTable } from './geometry';
 import type { Project } from './types';
@@ -37,5 +38,32 @@ export function exampleHouse(tables: SectionTable): Project {
     { x: W, y: D },
     { x: 0, y: D },
   ], { pitch: 26.6, ridgeDirection: 0, framing: 'simple' });
+  return p;
+}
+
+/** Teaching fixture only. Keep the blank example available for data-entry exercises. */
+export function gableDemo(tables: SectionTable): Project {
+  const p = exampleHouse(tables);
+  p.info.name = 'Gable house · TEST DATA';
+  p.info.municipality = 'Mississauga';
+  p.info.occupancy = 'Dwelling';
+  const load = (value: number) => ({ value, source: 'TEST DATA · M4-B example only', verified: false });
+  p.loadSettings = {
+    ...p.loadSettings, municipality: p.info.municipality,
+    deadFloor: load(0.5), deadRoof: load(1), deadWall: load(0.5),
+  };
+  for (const e of p.elements) {
+    if (e.kind === 'wall') e.plateSpecies = 'SPF No.1/No.2';
+    if (e.kind === 'beam') e.braced = true;
+    if (e.kind !== 'surface') continue;
+    if (e.role === 'floor') e.occupancy = 'dwelling';
+    else {
+      e.snowCbRule = 'part4';
+      applyGable(p, e.id, {
+        ridgeType: 'ridge-board-ties', ridgeBeam: null, spacing: 610,
+        rafter: { species: 'SPF No.1/No.2', size: '2x8', plies: 1 },
+      });
+    }
+  }
   return p;
 }

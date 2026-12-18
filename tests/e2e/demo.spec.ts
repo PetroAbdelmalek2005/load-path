@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test';
+test('practice house runs separately from the browser autosave', async ({ page }) => {
+  await page.goto('/#model');
+  await page.waitForFunction(() => (window as any).__spanwiseReady);
+  await page.getByText('load an example house').click();
+  await page.waitForTimeout(1000);
+  const original = await page.evaluate(() => (window as any).__spanwise.getState().project.id);
+  const [demo] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: /Try the loaded/ }).click()]);
+  await expect(demo.getByText(/Practice session/).first()).toBeVisible();
+  await demo.getByTestId('confirm').click();
+  await demo.getByTestId('confirm-yes').click();
+  await demo.getByRole('link', { name: 'Analyze', exact: true }).click();
+  await expect(demo.getByTestId('equilibrium')).toContainText('within 0.01 %');
+  await expect(demo.getByTestId('incomplete')).toHaveCount(0);
+  await demo.getByRole('link', { name: 'Review', exact: true }).click();
+  await expect(demo.getByTestId('review')).toContainText('A1');
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__spanwiseReady);
+  expect(await page.evaluate(() => (window as any).__spanwise.getState().project.id)).toBe(original);
+});

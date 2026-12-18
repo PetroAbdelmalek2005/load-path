@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { modelStore, tables, useModel, useUI } from '../state';
+import { demoMode, modelStore, tables, useModel, useUI } from '../state';
 import { addLevel, deleteLevel, newProject } from '../../model/edits';
 import { floorToFloor, sortedLevels } from '../../model/geometry';
 import { parseFile, serialize } from '../../model/persist';
@@ -86,7 +86,7 @@ export function FileActions() {
       </div>
       {msg && <p className={msg.ok ? 'ok small' : 'error small'} style={{ whiteSpace: 'pre-line' }}>{msg.text}</p>}
       <textarea id="json-fallback" hidden readOnly rows={6} style={{ width: '100%' }} />
-      <p className="muted small">The project also saves automatically in this browser. Keep real client data off the internet until the app has a login.</p>
+      <p className="muted small">{demoMode ? 'Practice session. Download your changes before leaving.' : 'The project also saves automatically in this browser.'} Keep real client data off the internet until the app has a login.</p>
     </section>
   );
 }

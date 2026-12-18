@@ -6,7 +6,7 @@ import { ProjectPage } from './project/ProjectPage';
 import { ModelPage } from './model/ModelPage';
 import { LoadsPage } from './loads/LoadsPage';
 import { AnalyzePage } from './analyze/AnalyzePage';
-import { startAutosave, useModel, useUI } from './state';
+import { demoMode, startAutosave, useModel, useUI } from './state';
 
 const WORKSPACES = [
   { key: 'project', label: 'Project', ready: true },
@@ -58,6 +58,13 @@ export function App() {
           {gate === 'confirmed' ? 'MODEL CONFIRMED' : 'MODEL UNCONFIRMED'}
         </span>
       </nav>
+      {demoMode ? (
+        <div className="notice">
+          <strong>Practice session · TEST DATA</strong> · Autosave off. Reload to reset. Download to keep changes.{' '}
+          {gate === 'unconfirmed' && <span>Inspect the model, then click Confirm model to run the example. </span>}
+          <a href="?demo=off#model" target="_blank" rel="noopener">My project</a>
+        </div>
+      ) : <div className="notice"><a href="?demo=gable#model" target="_blank" rel="noopener">Try the loaded gable house ↗</a> · Opens separately with floor, roof, wall and snow loads.</div>}
       {notice && (
         <div className="notice">
           {notice}{' '}

@@ -1,4 +1,5 @@
 // Shared UI state: the one model store, view settings, and browser autosave.
+import { gableDemo } from '../model/sample';
 import { useStore } from 'zustand';
 import { create } from 'zustand';
 import { createModelStore, type ModelState } from '../model/store';
@@ -29,7 +30,8 @@ export function useLoadPath(): LoadPathResult | null {
 }
 
 export const tables = sectionTables();
-export const modelStore = createModelStore();
+export const demoMode = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'gable';
+export const modelStore = createModelStore(demoMode ? gableDemo(tables) : undefined);
 
 export function useModel<T>(sel: (s: ModelState) => T): T {
   return useStore(modelStore, sel);
@@ -64,7 +66,7 @@ export const useUI = create<UIState>((set) => ({
   ortho: true,
   selectedId: null,
   levelId: null,
-  view: 'plan',
+  view: demoMode ? '3d' : 'plan',
   hiddenLevels: [],
   engineSeed: null,
   notice: null,
@@ -91,7 +93,7 @@ let started = false;
 export async function startAutosave(): Promise<void> {
   if (started) return;
   started = true;
-  const text = await loadAutosave();
+  const text = demoMode ? null : await loadAutosave();
   if (text) {
     const r = parseFile(text);
     // Restore only if nothing has been edited since the page opened.
@@ -101,6 +103,7 @@ export async function startAutosave(): Promise<void> {
     }
   }
   if (typeof window !== 'undefined') (window as unknown as { __spanwiseReady: boolean }).__spanwiseReady = true;
+  if (demoMode) return;
   modelStore.subscribe((s, prev) => {
     if (s.project === prev.project && s.gate === prev.gate) return;
     if (timer) clearTimeout(timer);

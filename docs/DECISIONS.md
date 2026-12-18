@@ -4,6 +4,7 @@ Every engineering assumption and design decision, with the reason. Newest at the
 
 | Date | Decision | Reason | Revisit when |
 | --- | --- | --- | --- |
+| 2026-12-18 | C16. Isolated gable practice house uses M4-B test dead loads (floor 0.5, sloped roof 1.0, wall 0.5 kPa), dwelling floor, Mississauga Part 4 snow, tied ridge board, M3 test 2x8 SPF rafters at 610 mm, SPF No.1/No.2 plates and braced beams. | Reuse existing test inputs for a complete gravity exercise. No site verification or changes to real project defaults. | Baher reviews demo |
 | 2026-12-18 | C15. Acknowledgements are session-only and expire on any project edit, confirmation change or reload. | Avoid stale approvals and keep existing files compatible | Review storage before reports |
 | 2026-12-18 | C14. Accepting a different section marks the member assumed and resets confirmation. Allow blocked sections as explicit assumed geometry only. Disable known failed choices in Design. | Support modelling while A1 is blank without presenting a blocked design as approved | Baher confirms |
 | 2026-12-18 | Baher selected CSA O86:24 as design reference. Adoption under OBC and individual values remain unverified. L/360 and L/240 confirmed as project criteria only. Test A live w = 7.6 N/mm, L = 4000 mm, E = 9500 MPa, I = 114 × 235³ / 12 = 123289812.5 mm⁴. 5wL⁴/(384EI) = 21.629 mm. | E1, E9 and independent check agree with engine within tolerance. Earlier L/380 inputs lost. | New evidence |
