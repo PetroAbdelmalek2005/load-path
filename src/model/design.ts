@@ -1,5 +1,5 @@
 import raw from '../data/code-values.json';
-import { screen, type Basis } from '../engine/sizing';
+import type { Basis } from '../engine/sizing';
 import { buildCodeValues, sectionTables } from './codeValues';
 import type { Project, Beam } from './types';
 import { solveLoadPath, type LoadPathResult } from './loadpath';
@@ -7,9 +7,10 @@ import { distribute, type Distribution } from './distribute';
 
 const cv = buildCodeValues();
 const tables = sectionTables();
-export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Distribution) {
+export type Screening = NonNullable<ReturnType<typeof screeningInput>>;
+export function screeningInput(p: Project, beam: Beam, path: LoadPathResult, d: Distribution) {
   const node = path.nodes.get(beam.id);
-  if (!node?.screening || node.errors.length) return [];
+  if (!node?.screening || node.errors.length) return null;
   const plates: Basis['plates'] = [];
   node.supports.forEach((s, index) => {
     const w = p.elements.find((e) => e.id === s.targetId);
@@ -31,7 +32,11 @@ export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Dist
     ].every((v) => v.value === null || v.verified);
   const blocked = [...path.errors, ...path.blocked];
   if (path.equilibrium.some((e) => !e.ok) || d.loads.some((l) => l.check && !l.check.ok)) blocked.push('Check equilibrium');
-  return screen(node.screening, cv, { verified, plates, minimum: min.value.beams, minimumVerified: min.verified, blocked });
+  return {
+    input: node.screening,
+    cv,
+    basis: { verified, plates, minimum: min.value.beams, minimumVerified: min.verified, blocked },
+  };
 }
 
 export function preview(p: Project, beam: Beam, section: Beam['section']) {

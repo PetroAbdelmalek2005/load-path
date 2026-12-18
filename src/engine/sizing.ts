@@ -72,13 +72,16 @@ export function assess(input: MemberInput, cv: CodeValues, basis: Basis) {
 }
 export type Candidate = ReturnType<typeof assess>;
 
-export function screen(input: MemberInput, cv: CodeValues, basis: Basis) {
+export function screen(input: MemberInput, cv: CodeValues, basis: Basis, speciesKeys = Object.keys(cv.strengths.value)) {
   const rows: Candidate[] = [];
-  for (const species of Object.keys(cv.strengths.value))
+  for (const species of speciesKeys)
     for (const size of Object.keys(cv.depths.value))
       for (let plies = 1; plies <= 4; plies++) {
         const section: SawnSection = { species, size, plies };
         rows.push(assess({ ...input, section }, cv, basis));
       }
-  return rows.sort((a, b) => a.props.d - b.props.d || a.props.selfWeight - b.props.selfWeight);
+  return rows.sort(byDepthAndWeight);
+}
+export function byDepthAndWeight(a: Candidate, b: Candidate) {
+  return a.props.d - b.props.d || a.props.selfWeight - b.props.selfWeight;
 }

@@ -22,6 +22,10 @@ export function ReviewPage() {
       <section className="panel">
         <h2>Review · {items.length} open items</h2>
         <p>
+          Start with <strong>BLOCKED</strong>. Follow the link to enter missing loads or member properties. A1 needs a verified
+          code limit. Then review failures, confirm assumptions and check the unverified values.
+        </p>
+        <p>
           Acknowledgement records that you saw the item. It leaves checks and verification unchanged. Edits and reloads clear
           acknowledgements.
         </p>

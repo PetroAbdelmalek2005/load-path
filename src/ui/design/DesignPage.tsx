@@ -1,7 +1,8 @@
+import { useScreening } from './useScreening';
 import { useMemo, useState } from 'react';
 import { useModel, useUI, useLoadPath, useDistribution } from '../state';
 import { sectionLabel } from '../../model/edits';
-import { candidates, preview, changeSection, newFailures } from '../../model/design';
+import { screeningInput, preview, changeSection, newFailures } from '../../model/design';
 import type { Beam } from '../../model/types';
 import type { Candidate } from '../../engine/sizing';
 import { pathDown, type LoadPathResult } from '../../model/loadpath';
@@ -45,22 +46,43 @@ function Options({ beam, path }: { beam: Beam; path: LoadPathResult }) {
   const apply = useModel((s) => s.apply);
   const p = useModel((s) => s.project);
   const d = useDistribution();
-  const rows = useMemo(() => candidates(p, beam, path, d), [p, beam, path, d]);
+  const job = useMemo(() => screeningInput(p, beam, path, d), [p, beam, path, d]);
+  const { rows, done, error } = useScreening(p, beam.id, job);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [failed, showFailed] = useState(false);
   const [compare, setCompare] = useState<Candidate[]>([]);
   const [choice, choose] = useState<Candidate>();
   const trial = useMemo(
-    () => (choice && rows.includes(choice) ? preview(p, beam, choice.section) : null),
+    () => (choice && rows?.includes(choice) ? preview(p, beam, choice.section) : null),
     [choice, rows, p, beam],
   );
   const n = path.nodes.get(beam.id);
-  if (!n || !rows.length)
+  if (!n || !job)
     return (
       <section className="panel">
         Sizing unavailable. {n?.errors.join(' ') || path.errors.join(' ')} <a href="#analyze">Check supports in Analyze</a>
       </section>
     );
+  if (error)
+    return (
+      <section className="panel" role="alert">
+        {error}
+      </section>
+    );
+  if (!rows) {
+    const total = Object.keys(job.cv.strengths.value).length * Object.keys(job.cv.depths.value).length * 4;
+    return (
+      <section className="panel" role="status">
+        <h2>
+          {beam.label} · {sectionLabel(beam.section)}
+        </h2>
+        <p>
+          Checking sections in the background · {done} of {total}
+        </p>
+        <progress value={done} max={total} style={{ width: '100%' }} />
+      </section>
+    );
+  }
   const visible = rows.filter((r) => {
     const { species, grade, plies, depth, width } = filters;
     return (
@@ -153,6 +175,7 @@ function Options({ beam, path }: { beam: Beam; path: LoadPathResult }) {
       {compare.length > 0 && (
         <section className="panel">
           <h2>Comparison · utilisation ratios</h2>
+          <p>Ratios cover completed checks only. A blocked section still has missing information.</p>
           <table>
             <thead>
               <tr>
@@ -165,9 +188,27 @@ function Options({ beam, path }: { beam: Beam; path: LoadPathResult }) {
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <th>Outstanding checks</th>
+                {compare.map((r) => (
+                  <td key={sectionLabel(r.section)} style={{ whiteSpace: 'normal', verticalAlign: 'top' }}>
+                    {r.blocked.length ? (
+                      <details>
+                        <summary>BLOCKED · {r.blocked.length} reasons</summary>
+                        {r.blocked.map((m, i) => (
+                          <p key={i}>{m}</p>
+                        ))}
+                        <a href="#review">Open Review</a>
+                      </details>
+                    ) : (
+                      'None blocked'
+                    )}
+                  </td>
+                ))}
+              </tr>
               {compare[0]!.checks.map((c, i) => (
                 <tr key={c.id}>
-                  <td>{c.label}</td>
+                  <td>{c.label.replace(/(\d+\.\d{4,}) m/, (_, x) => Number(x).toFixed(3) + ' m')}</td>
                   {compare.map((r) => (
                     <td key={sectionLabel(r.section)}>
                       {r.checks[i]?.ratio?.toFixed(3)} {r.checks[i]?.status}

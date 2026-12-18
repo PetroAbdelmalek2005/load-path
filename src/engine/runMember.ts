@@ -156,11 +156,12 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const nSup = input.supports.length;
   const sumL = buildMaskSums(uc.L, uc.totals.L, nn, nSup);
   const sumS4 = buildMaskSums(uc.S, uc.totals.S, nn, nSup);
-  const sumS9 = buildMaskSums(uc9.S, uc9.totals.S, nn, nSup);
-  /** Snow for strength (× Is ULS on Part 4 snow) and for deflection (× Is SLS on Part 4 snow). */
-  const sumS = scaleAdd(sumS4, IsU, sumS9, 1);
-  const sumSS0 = scaleAdd(sumS4, IsS, sumS9, 1);
   const hasS = uc.has.S || uc9.has.S;
+  // Without snow, sumS4 already holds zeros for every mask, including diagram lookups.
+  const sumS9 = hasS ? buildMaskSums(uc9.S, uc9.totals.S, nn, nSup) : null;
+  /** Snow for strength (× Is ULS on Part 4 snow) and for deflection (× Is SLS on Part 4 snow). */
+  const sumS = sumS9 ? scaleAdd(sumS4, IsU, sumS9, 1) : sumS4;
+  const sumSS0 = sumS9 ? scaleAdd(sumS4, IsS, sumS9, 1) : sumS4;
   // Deflection uses loads scaled by slsScale (deck live load ruled by snow at SLS). Strength is unchanged.
   const scaled = (l: MemberLoad): MemberLoad => {
     const k = l.slsScale ?? 1;
@@ -174,7 +175,7 @@ export function runMember(input: MemberInput, cv: CodeValues): MemberResult {
   const uc9D = anySls ? solveUnitCases(mesh, s9.map(scaled)) : uc9;
   const Dsls = ucD.D;
   const sumLsls = anySls ? buildMaskSums(ucD.L, ucD.totals.L, nn, nSup) : sumL;
-  const sumSsls = anySls ? scaleAdd(buildMaskSums(ucD.S, ucD.totals.S, nn, nSup), IsS, buildMaskSums(uc9D.S, uc9D.totals.S, nn, nSup), 1) : null;
+  const sumSsls = anySls && hasS ? scaleAdd(buildMaskSums(ucD.S, ucD.totals.S, nn, nSup), IsS, buildMaskSums(uc9D.S, uc9D.totals.S, nn, nSup), 1) : null;
   const allMask = (1 << nSeg) - 1;
 
   const equilibrium = [

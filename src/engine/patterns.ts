@@ -104,7 +104,12 @@ export function masksFor(has: boolean, factor: number, nSegments: number): numbe
 
 /** a·ka + b·kb, element by element, for every mask. Used to combine Part 4 snow (× Is) with Part 9 snow (no Is). */
 export function scaleAdd(a: MaskSums, ka: number, b: MaskSums, kb: number): MaskSums {
-  const f = (x: Float64Array[], y: Float64Array[]) => x.map((arr, m) => arr.map((v, i) => ka * v + kb * y[m]![i]!));
+  const f = (x: Float64Array[], y: Float64Array[]) => x.map((arr, m) => {
+    const other = y[m]!;
+    const result = new Float64Array(arr.length);
+    for (let i = 0; i < arr.length; i++) result[i] = ka * arr[i]! + kb * other[i]!;
+    return result;
+  });
   return {
     defl: f(a.defl, b.defl),
     VL: f(a.VL, b.VL),
