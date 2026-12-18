@@ -4,6 +4,7 @@ Every engineering assumption and design decision, with the reason. Newest at the
 
 | Date | Decision | Reason | Revisit when |
 | --- | --- | --- | --- |
+| 2026-12-18 | C15. Acknowledgements are session-only and expire on any project edit, confirmation change or reload. | Avoid stale approvals and keep existing files compatible | Review storage before reports |
 | 2026-12-18 | C14. Accepting a different section marks the member assumed and resets confirmation. Allow blocked sections as explicit assumed geometry only. Disable known failed choices in Design. | Support modelling while A1 is blank without presenting a blocked design as approved | Baher confirms |
 | 2026-12-18 | Baher selected CSA O86:24 as design reference. Adoption under OBC and individual values remain unverified. L/360 and L/240 confirmed as project criteria only. Test A live w = 7.6 N/mm, L = 4000 mm, E = 9500 MPa, I = 114 × 235³ / 12 = 123289812.5 mm⁴. 5wL⁴/(384EI) = 21.629 mm. | E1, E9 and independent check agree with engine within tolerance. Earlier L/380 inputs lost. | New evidence |
 | 2026-12-18 | Screen beam roles only, exclude built-up posts pending B10. No candidate house solves until preview. Assumption C13: retain failures alongside blockers with FAIL taking precedence. Require complete house inputs for full PASS until dependency tracking is exhaustive. | Prevent incomplete results appearing adequate | Baher confirms |

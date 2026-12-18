@@ -1,3 +1,4 @@
+import { ReviewPage } from './review/ReviewPage';
 import { DesignPage } from './design/DesignPage';
 import { useEffect, useState } from 'react';
 import { MemberTestPage, DISCLAIMER } from './MemberTestPage';
@@ -13,7 +14,7 @@ const WORKSPACES = [
   { key: 'loads', label: 'Loads', ready: true },
   { key: 'analyze', label: 'Analyze', ready: true },
   { key: 'design', label: 'Design', ready: true, milestone: 5 },
-  { key: 'review', label: 'Review and report', ready: false, milestone: 5 },
+  { key: 'review', label: 'Review', ready: true, milestone: 5 },
 ] as const;
 
 function useHash(): string {
@@ -70,6 +71,7 @@ export function App() {
       {route === 'loads' && <LoadsPage />}
       {route === 'analyze' && <AnalyzePage />}
       {route === 'design' && <DesignPage />}
+      {route === 'review' && <ReviewPage />}
       {route === 'engine' && <MemberTestPage key={seed ? JSON.stringify(seed).length : 0} initial={seed ?? undefined} embedded />}
       {ws && !ws.ready && (
         <main className="placeholder">

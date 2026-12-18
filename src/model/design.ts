@@ -2,8 +2,8 @@ import raw from '../data/code-values.json';
 import { screen, type Basis } from '../engine/sizing';
 import { buildCodeValues, sectionTables } from './codeValues';
 import type { Project, Beam } from './types';
-import type { LoadPathResult } from './loadpath';
-import type { Distribution } from './distribute';
+import { solveLoadPath, type LoadPathResult } from './loadpath';
+import { distribute, type Distribution } from './distribute';
 
 const cv = buildCodeValues();
 const tables = sectionTables();
@@ -20,6 +20,7 @@ export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Dist
   const verified =
     p.elements.every((e) => e.status === 'verified' && (e.kind !== 'beam' || e.braced !== undefined)) &&
     p.loads.every((l) => l.status === 'verified') &&
+    d.generated.every((g) => g.load.status === 'verified') &&
     d.loads.every((l) => !l.needsReview && !l.unverified.length) &&
     [
       p.loadSettings.deadFloor,
@@ -32,9 +33,6 @@ export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Dist
   if (path.equilibrium.some((e) => !e.ok) || d.loads.some((l) => l.check && !l.check.ok)) blocked.push('Check equilibrium');
   return screen(node.screening, cv, { verified, plates, minimum: min.value.beams, minimumVerified: min.verified, blocked });
 }
-
-import { distribute } from './distribute';
-import { solveLoadPath } from './loadpath';
 
 export function preview(p: Project, beam: Beam, section: Beam['section']) {
   const copy = structuredClone(p);

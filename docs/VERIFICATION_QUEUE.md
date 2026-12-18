@@ -3,7 +3,7 @@
 Everything that waits on Baher, in one place. Claude keeps this file current while building.
 Work from the top. Tick an item by telling Claude its ID and your answer; Claude records it and removes it here.
 
-Last updated: 2026-11-29 (updated for M5.1 on 2026-12-18).
+Last updated: 2026-12-18 (Milestone 5.1–5.4).
 
 ## A. Blank values (results that use them are blocked)
 
@@ -18,6 +18,7 @@ Last updated: 2026-11-29 (updated for M5.1 on 2026-12-18).
 
 | ID | Code key | Seed value | Where to look |
 | --- | --- | --- | --- |
+| B0 | CSA O86:24 | Selected by Baher for Spanwise. Verify applicability to the project separately. | OBC Div. B Table 1.3.1.2 and applicable amendments |
 | B1 | `loads.liveResidential` | 1.9 kPa (dwelling) | OBC Div. B Table 4.1.5.3 |
 | B2 | `loads.woodDensity` | 5.0 kN/m³ | Assumption, not a code value: confirm or replace |
 | B3 | `loadDuration.*` | KD standard 1.0, permanent 0.65, KD = 1 − 0.5 log(PL/PS) ≥ 0.65 | CSA O86 5.3.2 |
@@ -50,6 +51,7 @@ Last updated: 2026-11-29 (updated for M5.1 on 2026-12-18).
 | C12 | Joists placed from the surface edge at the spacing (first offset 0) for line loads across joists | DECISIONS 2026-11-29 |
 | C13 | Show FAIL first when also blocked. House-wide errors or missing loads block approval of screened members, and assumptions elsewhere prevent PASS. | M5.1 |
 | C14 | Allow a blocked section only as assumed geometry. Disable failed choices in Design. Reconfirm after edits. | M5.3 |
+| C15 | Clear acknowledgements on any edit, confirmation change or reload. | M5.4 |
 
 ## D. Hand checks to run when you test
 

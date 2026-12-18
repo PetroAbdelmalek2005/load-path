@@ -1,4 +1,5 @@
 // Milestone 4 acceptance tests (load path). Loads are TEST DATA. Part 4 snow before Is (Is = 1.0).
+import { reviewItems } from '../../src/model/openItems';
 import { describe, expect, it } from 'vitest';
 import { addBeam, addLevel, addPost, addSurface, addWall, newId, newProject } from '../../src/model/edits';
 import { distribute } from '../../src/model/distribute';
@@ -138,6 +139,9 @@ describe('M4-C uplift down the path', () => {
     // dwelling live off for this case: only the balcony live load
     floor.occupancy = null;
     const r = solve(p);
+    const review = reviewItems(p, distribute(p, T, DENSITY), r);
+    for (const label of ["B1", "P1", "P2"]) expect(review.some(i => i.message === label + " · stress reversal not checked")).toBe(true);
+    expect(review.some(i => i.kind === "Assumed" && i.load === p.loads[0]!.id)).toBe(true);
     const a1 = r.anchorage.find((a) => a.at === 'B1 → P1')!;
     const a2 = r.anchorage.find((a) => a.at === 'B1 → P2')!;
     near(a1.force, 1.90125);
