@@ -1,3 +1,4 @@
+import { DesignPage } from './design/DesignPage';
 import { useEffect, useState } from 'react';
 import { MemberTestPage, DISCLAIMER } from './MemberTestPage';
 import { ProjectPage } from './project/ProjectPage';
@@ -11,7 +12,7 @@ const WORKSPACES = [
   { key: 'model', label: 'Model', ready: true },
   { key: 'loads', label: 'Loads', ready: true },
   { key: 'analyze', label: 'Analyze', ready: true },
-  { key: 'design', label: 'Design', ready: false, milestone: 5 },
+  { key: 'design', label: 'Design', ready: true, milestone: 5 },
   { key: 'review', label: 'Review and report', ready: false, milestone: 5 },
 ] as const;
 
@@ -68,6 +69,7 @@ export function App() {
       {route === 'model' && <ModelPage />}
       {route === 'loads' && <LoadsPage />}
       {route === 'analyze' && <AnalyzePage />}
+      {route === 'design' && <DesignPage />}
       {route === 'engine' && <MemberTestPage key={seed ? JSON.stringify(seed).length : 0} initial={seed ?? undefined} embedded />}
       {ws && !ws.ready && (
         <main className="placeholder">

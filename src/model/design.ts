@@ -32,3 +32,13 @@ export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Dist
   if (path.equilibrium.some((e) => !e.ok) || d.loads.some((l) => l.check && !l.check.ok)) blocked.push('Check equilibrium');
   return screen(node.screening, cv, { verified, plates, minimum: min.value.beams, minimumVerified: min.verified, blocked });
 }
+
+import { updateElement } from './edits';
+import { distribute } from './distribute';
+import { solveLoadPath } from './loadpath';
+
+export function preview(p: Project, beam: Beam, section: Beam['section']) {
+  const copy = structuredClone(p);
+  updateElement(copy, beam.id, { section: { ...section }, status: 'assumed' }, tables);
+  return solveLoadPath(copy, tables, cv, distribute(copy, tables, cv.woodDensity.value));
+}
