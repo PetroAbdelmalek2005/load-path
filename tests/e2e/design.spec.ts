@@ -30,5 +30,22 @@ test('M5-H–M design gate, filters, comparison and isolated preview', async ({ 
   await rows.first().getByText('Preview').click();
   await expect(page.getByTestId('trial')).toContainText('A1');
   expect(await snapshot()).toBe(before);
+  await expect(page.getByTestId('trial')).toContainText('Supporting members');
+  await expect(page.getByTestId('trial')).toContainText('New failures');
   await expect(page.getByText(/No qualifying section/)).toBeVisible();
+});
+
+test('M5-N/P apply only as geometry, reconfirm and undo', async ({ page }) => {
+  await example(page);
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-yes').click();
+  await page.goto('/#design');
+  await page.getByTestId('options').locator('tbody tr').last().getByText('Preview').click();
+  await page.getByText('Apply as assumed geometry only').click();
+  await expect(page.getByText(/Design locked/)).toBeVisible();
+  await page.goto('/#model');
+  await page.getByTestId('confirm').click();
+  await page.getByTestId('confirm-yes').click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByTestId('gate')).toContainText('UNCONFIRMED');
 });

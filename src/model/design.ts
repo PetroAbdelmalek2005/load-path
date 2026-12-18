@@ -33,12 +33,37 @@ export function candidates(p: Project, beam: Beam, path: LoadPathResult, d: Dist
   return screen(node.screening, cv, { verified, plates, minimum: min.value.beams, minimumVerified: min.verified, blocked });
 }
 
-import { updateElement } from './edits';
 import { distribute } from './distribute';
 import { solveLoadPath } from './loadpath';
 
 export function preview(p: Project, beam: Beam, section: Beam['section']) {
   const copy = structuredClone(p);
-  updateElement(copy, beam.id, { section: { ...section }, status: 'assumed' }, tables);
+  changeSection(copy, beam.id, section);
   return solveLoadPath(copy, tables, cv, distribute(copy, tables, cv.woodDensity.value));
+}
+
+export function changeSection(p: Project, id: string, section: Beam['section']) {
+  const beam = p.elements.find((e) => e.id === id);
+  if (beam?.kind !== 'beam') throw new Error('Select a beam or header.');
+  beam.section = { ...section };
+  beam.status = 'assumed';
+}
+
+export function failures(path: LoadPathResult) {
+  const list = new Map<string, string>();
+  for (const n of path.nodes.values()) {
+    if (n.design)
+      for (const check of Object.values(n.design.checks).flat()) {
+        if (check.status === 'fail') list.set(n.id + '/' + check.id, n.label + ' · ' + check.label);
+      }
+    if (n.post?.status === 'fail') list.set(n.id + '/post', n.label + ' · Post');
+    n.plateChecks.forEach((pc, i) => {
+      if (pc.ratio !== null && pc.ratio > 1) list.set(n.id + '/plate/' + i, pc.at + ' · Plate bearing');
+    });
+  }
+  return list;
+}
+export function newFailures(before: LoadPathResult, after: LoadPathResult) {
+  const old = failures(before);
+  return [...failures(after)].filter(([id]) => !old.has(id)).map(([, label]) => label);
 }

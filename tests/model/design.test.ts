@@ -1,0 +1,41 @@
+import { expect, test } from 'vitest';
+import { exampleHouse } from '../../src/model/sample';
+import { sectionTables, buildCodeValues } from '../../src/model/codeValues';
+import { preview, changeSection, newFailures } from '../../src/model/design';
+import { postGeometry } from '../../src/model/geometry';
+import { createModelStore } from '../../src/model/store';
+import { solveLoadPath } from '../../src/model/loadpath';
+import { distribute } from '../../src/model/distribute';
+import type { Project } from '../../src/model/types';
+
+test('M5-N through S house preview matches reconfirmed change and undo stays locked', () => {
+  const tables = sectionTables(),
+    cv = buildCodeValues();
+  const p = exampleHouse(tables);
+  p.loadSettings.deadFloor.value = 0.5;
+  const solve = (q: Project) => solveLoadPath(q, tables, cv, distribute(q, tables, cv.woodDensity.value));
+  const before = solve(p);
+  const b = p.elements.find((e) => e.label === 'B1')!;
+  const post = p.elements.find((e) => e.kind === 'post')!;
+  if (b.kind !== 'beam') throw Error();
+  const section = { ...b.section, size: '2x4', plies: 1 };
+  const trial = preview(p, b, section);
+  const store = createModelStore(p);
+  const { confirm, apply, undo } = store.getState();
+  confirm();
+  apply('Change', (draft) => changeSection(draft, b.id, section));
+  const changed = store.getState().project;
+  expect(store.getState().gate).toBe('unconfirmed');
+  expect(changed.elements.filter((e, i) => e !== p.elements[i])).toHaveLength(1);
+  expect(postGeometry(changed, post, tables).length).not.toBe(postGeometry(p, post, tables).length);
+  confirm();
+  const after = solve(changed);
+  expect(after.nodes.get(b.id)!.design!.reactions).toEqual(trial.nodes.get(b.id)!.design!.reactions);
+  expect(after.nodes.get(b.id)!.design!.reactions).not.toEqual(before.nodes.get(b.id)!.design!.reactions);
+  expect(after.nodes.get(b.id)!.design!.checks.bearing).not.toEqual(before.nodes.get(b.id)!.design!.checks.bearing);
+  expect(after.equilibrium.every((e) => e.ok)).toBe(true);
+  expect(newFailures(before, after).length).toBeGreaterThan(0);
+  undo();
+  expect(store.getState().project).toEqual(p);
+  expect(store.getState().gate).toBe('unconfirmed');
+});

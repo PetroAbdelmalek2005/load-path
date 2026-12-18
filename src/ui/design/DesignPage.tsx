@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useModel, useUI, useLoadPath, useDistribution } from '../state';
 import { sectionLabel } from '../../model/edits';
-import { candidates, preview } from '../../model/design';
+import { candidates, preview, changeSection, newFailures } from '../../model/design';
 import type { Beam } from '../../model/types';
 import type { Candidate } from '../../engine/sizing';
-import type { LoadPathResult } from '../../model/loadpath';
+import { pathDown, type LoadPathResult } from '../../model/loadpath';
 import { CheckCard } from '../MemberTestPage';
 
 export function DesignPage() {
@@ -42,6 +42,7 @@ export function DesignPage() {
   );
 }
 function Options({ beam, path }: { beam: Beam; path: LoadPathResult }) {
+  const apply = useModel((s) => s.apply);
   const p = useModel((s) => s.project);
   const d = useDistribution();
   const rows = useMemo(() => candidates(p, beam, path, d), [p, beam, path, d]);
@@ -115,6 +116,37 @@ function Options({ beam, path }: { beam: Beam; path: LoadPathResult }) {
               <CheckCard key={c.id} c={c} />
             ))}
           </details>
+          <h3>Supporting members · preview utilisation</h3>
+          {Array.from(pathDown(trial, beam.id))
+            .filter((id) => id !== beam.id)
+            .map((id) => {
+              const support = trial.nodes.get(id);
+              return (
+                support && (
+                  <p key={id}>
+                    {support.label} · {support.ratio?.toFixed(3) ?? 'No member ratio'} {support.post?.status}{' '}
+                    {support.errors.join(' ')} {support.plateChecks.map((pc) => pc.message).join(' ')}
+                  </p>
+                )
+              );
+            })}
+          <h3>New failures · completed checks only</h3>
+          <p>{newFailures(path, trial).join(' · ') || 'None detected'}</p>
+          {trial.anchorage.map((a, i) => (
+            <p key={i}>
+              Anchorage required at {a.at} · {a.force.toFixed(3)} kN
+            </p>
+          ))}
+          <p>
+            Applying a section marks it assumed and locks analysis until you confirm the model. Blocked checks remain unresolved.
+          </p>
+          <button
+            className="primary"
+            disabled={choice.status === 'FAIL' || sectionLabel(choice.section) === sectionLabel(beam.section)}
+            onClick={() => apply('Change section of ' + beam.label, (draft) => changeSection(draft, beam.id, choice.section))}
+          >
+            {choice.status === 'BLOCKED' ? 'Apply as assumed geometry only' : 'Accept section'}
+          </button>{' '}
           <button onClick={() => choose(undefined)}>Close preview</button>
         </section>
       )}

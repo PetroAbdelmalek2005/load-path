@@ -49,6 +49,7 @@ Last updated: 2026-11-29 (updated for M5.1 on 2026-12-18).
 | C11 | Overhang pieces keep their upward share apart in distribution; interior spans net | DECISIONS 2026-11-29 |
 | C12 | Joists placed from the surface edge at the spacing (first offset 0) for line loads across joists | DECISIONS 2026-11-29 |
 | C13 | Show FAIL first when also blocked. House-wide errors or missing loads block approval of screened members, and assumptions elsewhere prevent PASS. | M5.1 |
+| C14 | Allow a blocked section only as assumed geometry. Disable failed choices in Design. Reconfirm after edits. | M5.3 |
 
 ## D. Hand checks to run when you test
 
