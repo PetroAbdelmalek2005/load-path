@@ -9,11 +9,19 @@ export interface ReviewItem {
   route: 'model' | 'loads' | 'analyze' | 'design';
   element?: string;
   load?: string;
+  sources?: string[];
 }
 export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | null) {
   const items: ReviewItem[] = [];
-  const add = (kind: ReviewItem['kind'], message: string, route: ReviewItem['route'], element?: string, load?: string) => {
-    items.push({ kind, message, route, element, load });
+  const add = (
+    kind: ReviewItem['kind'],
+    message: string,
+    route: ReviewItem['route'],
+    element?: string,
+    load?: string,
+    sources?: string[],
+  ) => {
+    items.push({ kind, message, route, element, load, sources });
   };
   if (!path) add('BLOCKED', 'Confirm model to review analysis', 'model');
   for (const e of p.elements) if (e.status === 'assumed') add('Assumed', e.label + ' · ' + e.kind, 'model', e.id);
@@ -27,7 +35,8 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
   for (const l of d.loads) {
     const target =
       d.generated.find((g) => g.load.id === l.loadId)?.load.surfaceId ?? p.elements.find((e) => 'sw:' + e.id === l.loadId)?.id;
-    const issue = (kind: ReviewItem['kind'], m: string) => add(kind, l.label + ' · ' + m, 'loads', target ?? undefined, l.loadId);
+    const issue = (kind: ReviewItem['kind'], m: string) =>
+      add(kind, l.label + ' · ' + m, 'loads', target ?? undefined, l.loadId, kind === 'UNVERIFIED' ? l.unverified : undefined);
     if (l.needsReview) issue('Review', 'Geometry changed');
     if (l.blocked) issue('BLOCKED', l.blocked);
     if (l.check && !l.check.ok) issue('FAIL', 'Distribution equilibrium');
@@ -52,7 +61,8 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
     if (!m.startsWith('Plate bearing') && !d.surfaces.some((s) => s.warnings.includes(m))) add('Review', m, 'analyze', node?.id);
   }
   for (const n of path.nodes.values()) {
-    const issue = (kind: ReviewItem['kind'], m: string) => add(kind, n.label + ' · ' + m, 'analyze', n.id);
+    const issue = (kind: ReviewItem['kind'], m: string, sources?: string[]) =>
+      add(kind, n.label + ' · ' + m, 'analyze', n.id, undefined, sources);
     for (const m of n.errors) issue('BLOCKED', m);
     for (const m of [
       ...n.warnings,
@@ -69,15 +79,19 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
       for (const check of Object.values(n.design.checks).flat()) {
         if (check.status === 'fail') issue('FAIL', check.label);
         if (check.status === 'refused') issue('BLOCKED', check.label + ' · ' + check.message);
-        if (check.unverified.length) issue('UNVERIFIED', check.label + ' · ' + check.unverified.join(', '));
+        if (check.unverified.length) issue('UNVERIFIED', check.label + ' · ' + check.unverified.join(', '), check.unverified);
       }
     }
     if (n.post?.status === 'fail') issue('FAIL', 'Post compression or slenderness');
-    if (n.post?.unverified.length) issue('UNVERIFIED', 'Post · ' + n.post.unverified.join(', '));
+    if (n.post?.unverified.length) issue('UNVERIFIED', 'Post · ' + n.post.unverified.join(', '), n.post.unverified);
     for (const pc of n.plateChecks) {
-      if (pc.ratio === null) issue('BLOCKED', pc.message);
-      else if (pc.ratio > 1) issue('FAIL', pc.message);
-      if (pc.resistance?.unverified.length) issue('UNVERIFIED', pc.at + ' · ' + pc.resistance.unverified.join(', '));
+      if (pc.ratio === null) {
+        const walls = n.supports.filter((s) => s.targetKind === 'wall' && pc.at === n.label + ' on ' + s.targetLabel);
+        if (walls.length === 1) add('BLOCKED', pc.message, 'model', walls[0]!.targetId);
+        else issue('BLOCKED', pc.message);
+      } else if (pc.ratio > 1) issue('FAIL', pc.message);
+      if (pc.resistance?.unverified.length)
+        issue('UNVERIFIED', pc.at + ' · ' + pc.resistance.unverified.join(', '), pc.resistance.unverified);
     }
   }
   return items;

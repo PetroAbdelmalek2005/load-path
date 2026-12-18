@@ -31,3 +31,14 @@ These need Node.js 22 or newer.
 | `npm run dev` | Starts the test page at http://localhost:5173 |
 | `npm run build` | Builds the page into `dist/` for hosting. |
 | `npm run verify-list` | Regenerates `docs/CODE_VALUES_TO_VERIFY.md` after code values change. |
+
+## Practice house
+
+Use **Try the loaded gable house** or open `?demo=gable#model` on the app. The separate tab skips browser autosave. Reloading resets the practice session. Use **Project → Download JSON** to keep a copy.
+
+1. Inspect the two roof slopes, framing and supports in Model. Confirm the model for this practice exercise.
+2. In Loads, inspect the dwelling floor, wall and sloped roof dead loads, and generated Mississauga snow. These inputs are test data only.
+3. In Analyze, check that D, L and S each balance at the foundation. Compare B1 and H1 in Design.
+4. In Review, check BLOCKED first. Both members depend on the same blank A1 bearing limit. Under UNVERIFIED, select a shared source to see every affected row. Only mark real inputs verified after checking them independently.
+
+Test data remains assumed. The practice house demonstrates gravity load transfer. It does not establish code compliance, check stress reversal or design the roof ties, connections and foundations.

@@ -227,3 +227,6 @@ ul.items, ol.history { margin: 0; padding-left: 18px; max-height: 220px; overflo
 .swatch.g { background: #2f9e5b; } .swatch.a { background: #d89b1a; } .swatch.r { background: #d64545; } .swatch.n { background: #9aa4b2; }
 tr.on { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .chainlist { max-height: 280px; }
+
+.review-steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.review-steps button[aria-pressed='true'] { color: var(--accent); border-color: currentColor; font-weight: 700; }

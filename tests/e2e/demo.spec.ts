@@ -14,6 +14,10 @@ test('practice house runs separately from the browser autosave', async ({ page }
   await expect(demo.getByTestId('incomplete')).toHaveCount(0);
   await demo.getByRole('link', { name: 'Review', exact: true }).click();
   await expect(demo.getByTestId('review')).toContainText('A1');
+  await expect(demo.getByText(/One missing minimum bearing limit/)).toBeVisible();
+  await demo.getByRole('button', { name: /UNVERIFIED/ }).click();
+  await demo.getByLabel(/Shared sources/).selectOption('loads.woodDensity');
+  await expect(demo.getByTestId('review')).toContainText('loads.woodDensity');
   await page.reload();
   await page.waitForFunction(() => (window as any).__spanwiseReady);
   expect(await page.evaluate(() => (window as any).__spanwise.getState().project.id)).toBe(original);
