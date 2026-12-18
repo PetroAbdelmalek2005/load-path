@@ -146,3 +146,45 @@ Approved by Baher 2026-11-29. Loads are TEST DATA; Part 4 snow before Is (Is = 1
 **M4-M.** A point load on a wall adds the stud-pack open item; bearing runs on the beam and on the plate (blocked when plate species is blank).
 
 **M4-N.** A beam ending halfway across a 140 mm wall gets 70 mm bearing and a partial-bearing warning.
+
+## Milestone 5 — Design and review (5.1–5.4)
+
+Use TEST DATA for synthetic limits and verification states. Keep the existing A–N and M2–M4 tests passing.
+
+### 5.1 Member screening
+
+- M5-A. Screen 80 unique sections per beam, header, girder or ridge beam (5 sizes × 4 species/grade pairs × 4 ply counts). Exclude built-up posts until B10 is verified. Defer joists, rafters and studs.
+- M5-B. Match independent member runs for every section. No whole-house solves during screening.
+- M5-C. Any failed required check prevents a passing result. Show FAIL and retain individual check reasons.
+- M5-D. Missing minimum bearing blocks that check with a reason. Missing required inputs prevent PASS.
+- M5-E. With all applicable checks passing, require verified inputs and code values for PASS. Otherwise show PROVISIONAL.
+- M5-F. Sort by increasing depth then weight.
+- M5-G. Count candidate self-weight once when enabled, zero times when disabled.
+
+### 5.2 Design workspace
+
+- M5-H. Selecting a member shows the existing section, loads, checks and governing result.
+- M5-I. Filter by species, grade, maximum depth and width in mm, and ply count. Allow showing failed options.
+- M5-J. Preview one candidate with a whole-house solve without changing the project.
+- M5-K. Compare up to three candidates side by side with bending, shear, deflection and bearing results.
+- M5-L. An unconfirmed model locks sizing.
+- M5-M. Explain when no section qualifies.
+
+### 5.3 Accept and reanalyse
+
+- M5-N. Only explicit acceptance changes the selected section and dependent geometry.
+- M5-O. Acceptance invalidates analysis and requires confirmation before recalculation.
+- M5-P. Undo restores the original section and leaves the model unconfirmed.
+- M5-Q. After confirmation, recalculate the house including weight, bearing, linked post lengths and reactions.
+- M5-R. Retain Test N equilibrium within 0.01% per pattern.
+- M5-S. Separately identify supporting members and newly failing checks versus the original analysis.
+
+### 5.4 Review
+
+- M5-T. List assumed geometry and loads, loads needing review, failures and unchecked conditions. Every member receiving uplift shows “stress reversal not checked”.
+- M5-U. Link used unverified values to the affected checks.
+- M5-V. Identify blocked checks and missing inputs.
+- M5-W. Navigate from an item to its member or input.
+- M5-X. Resolved issues disappear on recalculation.
+- M5-Y. Acknowledgement cannot turn a failure into a pass.
+- M5-Z. Relevant edits invalidate acknowledgements.
