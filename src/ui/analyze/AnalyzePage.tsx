@@ -170,7 +170,7 @@ function NodeDetail({ n, r }: { n: NodeResult; r: LoadPathResult }) {
       )}
       {n.post && (
         <>
-          <h3>Post check</h3>
+          <h3 data-testid="post-check">Post check</h3>
           <p className="small">
             <Ratio r={n.post.governing.ratio} /> Pf {f3(n.post.governing.Pf)} kN, Pr {f3(n.post.governing.Pr)} kN under {n.post.governing.combination.name}, KD {n.post.governing.kd.KD.toFixed(4)}.
           </p>

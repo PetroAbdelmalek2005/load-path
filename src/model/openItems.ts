@@ -10,6 +10,7 @@ export interface ReviewItem {
   element?: string;
   load?: string;
   sources?: string[];
+  check?: string;
 }
 export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | null) {
   const items: ReviewItem[] = [];
@@ -20,8 +21,9 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
     element?: string,
     load?: string,
     sources?: string[],
+    check?: string,
   ) => {
-    items.push({ kind, message, route, element, load, sources });
+    items.push({ kind, message, route, element, load, sources, check });
   };
   if (!path) add('BLOCKED', 'Confirm model to review analysis', 'model');
   for (const e of p.elements) if (e.status === 'assumed') add('Assumed', e.label + ' · ' + e.kind, 'model', e.id);
@@ -61,8 +63,8 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
     if (!m.startsWith('Plate bearing') && !d.surfaces.some((s) => s.warnings.includes(m))) add('Review', m, 'analyze', node?.id);
   }
   for (const n of path.nodes.values()) {
-    const issue = (kind: ReviewItem['kind'], m: string, sources?: string[]) =>
-      add(kind, n.label + ' · ' + m, 'analyze', n.id, undefined, sources);
+    const issue = (kind: ReviewItem['kind'], m: string, sources?: string[], check?: string) =>
+      add(kind, n.label + ' · ' + m, 'analyze', n.id, undefined, sources, check);
     for (const m of n.errors) issue('BLOCKED', m);
     for (const m of [
       ...n.warnings,
@@ -77,9 +79,10 @@ export function reviewItems(p: Project, d: Distribution, path: LoadPathResult | 
     if (n.design) {
       for (const m of n.design.assumed) issue('Assumed', m);
       for (const check of Object.values(n.design.checks).flat()) {
-        if (check.status === 'fail') issue('FAIL', check.label);
-        if (check.status === 'refused') issue('BLOCKED', check.label + ' · ' + check.message);
-        if (check.unverified.length) issue('UNVERIFIED', check.label + ' · ' + check.unverified.join(', '), check.unverified);
+        if (check.status === 'fail') issue('FAIL', check.label, undefined, check.id);
+        if (check.status === 'refused') issue('BLOCKED', check.label + ' · ' + check.message, undefined, check.id);
+        if (check.unverified.length)
+          issue('UNVERIFIED', check.label + ' · ' + check.unverified.join(', '), check.unverified, check.id);
       }
     }
     if (n.post?.status === 'fail') issue('FAIL', 'Post compression or slenderness');

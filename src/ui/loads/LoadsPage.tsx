@@ -383,7 +383,7 @@ function SurfaceLoads({ s }: { s: Surface }) {
         <input type="checkbox" checked={s.deadOverride !== null} onChange={(e) => upd({ deadOverride: e.target.checked ? blankSourced() : null })} /> Override the project {s.role} dead load
       </label>
       {s.deadOverride && (
-        <SourcedField label={s.role === 'floor' ? 'Dead load (includes framing)' : 'Dead load per sloped area'} units="kPa" value={s.deadOverride} onChange={(v) => upd({ deadOverride: v })} />
+        <SourcedField testId="dead-override" label={s.role === 'floor' ? 'Dead load (includes framing)' : 'Dead load per sloped area'} units="kPa" value={s.deadOverride} onChange={(v) => upd({ deadOverride: v })} />
       )}
       {s.role === 'roof' && (
         <>
@@ -470,11 +470,11 @@ function ProjectLoads() {
       <h2>Project loads</h2>
       <SourcedField label="Floor dead load (includes framing)" units="kPa" value={ls.deadFloor} onChange={(v) => set({ deadFloor: v })} hint="Includes framing: joists, subfloor and finishes. No joist self-weight is added on top." testId="dead-floor" />
       <SourcedField label="Roof dead load (per sloped area)" units="kPa" value={ls.deadRoof} onChange={(v) => set({ deadRoof: v })} hint="Converted to horizontal projection by the roof pitch." testId="dead-roof" />
-      <SourcedField label="Wall dead load (per m² of wall)" units="kPa" value={ls.deadWall} onChange={(v) => set({ deadWall: v })} />
+      <SourcedField testId="dead-wall" label="Wall dead load (per m² of wall)" units="kPa" value={ls.deadWall} onChange={(v) => set({ deadWall: v })} />
       <h3>Climate</h3>
       <label className="f">
         Municipality (code-values.json table)
-        <select value={ls.municipality ?? ''} onChange={(e) => set({ municipality: e.target.value || null })}>
+        <select data-testid="climate-city" value={ls.municipality ?? ''} onChange={(e) => set({ municipality: e.target.value || null })}>
           <option value="">{munis.length ? 'Not chosen' : 'Table is empty: use a project override'}</option>
           {munis.map((m) => (
             <option key={m}>{m}</option>
@@ -486,8 +486,8 @@ function ProjectLoads() {
       </label>
       {ls.climateOverride && (
         <>
-          <SourcedField label="Ss" units="kPa" value={ls.climateOverride.Ss} onChange={(v) => set({ climateOverride: { ...ls.climateOverride!, Ss: v } })} hint="Source: OBC SB-1 table and edition." />
-          <SourcedField label="Sr" units="kPa" value={ls.climateOverride.Sr} onChange={(v) => set({ climateOverride: { ...ls.climateOverride!, Sr: v } })} />
+          <SourcedField testId="climate-ss" label="Ss" units="kPa" value={ls.climateOverride.Ss} onChange={(v) => set({ climateOverride: { ...ls.climateOverride!, Ss: v } })} hint="Source: OBC SB-1 table and edition." />
+          <SourcedField testId="climate-sr" label="Sr" units="kPa" value={ls.climateOverride.Sr} onChange={(v) => set({ climateOverride: { ...ls.climateOverride!, Sr: v } })} />
         </>
       )}
     </section>

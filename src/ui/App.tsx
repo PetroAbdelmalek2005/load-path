@@ -1,3 +1,4 @@
+import { ReviewHelp } from './review/navigation';
 import { ReviewPage } from './review/ReviewPage';
 import { DesignPage } from './design/DesignPage';
 import { useEffect, useState } from 'react';
@@ -73,6 +74,7 @@ export function App() {
           </button>
         </div>
       )}
+      <ReviewHelp route={route} />
       {route === 'project' && <ProjectPage />}
       {route === 'model' && <ModelPage />}
       {route === 'loads' && <LoadsPage />}

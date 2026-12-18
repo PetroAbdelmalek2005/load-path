@@ -77,7 +77,7 @@ export function TraceBlock({ t }: { t: Traced }) {
 export function CheckCard({ c }: { c: CheckResult }) {
   const st = c.status;
   return (
-    <details className="check-d">
+    <details data-testid={"check-"+c.id} className="check-d">
       <summary>
         <strong>{c.label}</strong>
         {c.ratio !== null && <Ratio r={c.ratio} />}

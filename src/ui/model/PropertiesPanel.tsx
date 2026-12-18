@@ -234,7 +234,7 @@ function WallFields({ w, upd, bu }: { w: Wall; upd: (p: Partial<Wall>, g?: boole
       </label>
       <label className="f">
         Top plate species (for bearing under beams)
-        <select value={w.plateSpecies ?? ''} onChange={(e) => upd({ plateSpecies: e.target.value || null }, false, 'Plate species')}>
+        <select data-testid="plate-species" value={w.plateSpecies ?? ''} onChange={(e) => upd({ plateSpecies: e.target.value || null }, false, 'Plate species')}>
           <option value="">Blank (plate bearing check blocked)</option>
           {SPECIES.map((x) => (
             <option key={x}>{x}</option>
@@ -282,7 +282,7 @@ function BeamFields({ b, project, upd, bu }: { b: Beam; project: Project; upd: (
         <LengthField label="Bearing at end" value={b.bearingB} allowEmpty bareUnit={bu} onCommit={(v) => upd({ bearingB: v })} />
       </div>
       <label className="check">
-        <input type="checkbox" checked={b.braced ?? true} onChange={(e) => upd({ braced: e.target.checked }, true, 'Bracing')} /> Compression edge braced (KL = 1.0){b.braced === undefined ? ' — assumed, confirm' : ''}
+        <input data-testid="beam-braced" type="checkbox" checked={b.braced ?? true} onChange={(e) => upd({ braced: e.target.checked }, true, 'Bracing')} /> Compression edge braced (KL = 1.0){b.braced === undefined ? ' — assumed, confirm' : ''}
       </label>
       <label className="check">
         <input type="checkbox" checked={b.includeSelfWeight ?? true} onChange={(e) => upd({ includeSelfWeight: e.target.checked }, true, 'Beam self-weight')} /> Include self-weight

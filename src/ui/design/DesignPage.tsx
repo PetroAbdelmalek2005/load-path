@@ -28,7 +28,7 @@ export function DesignPage() {
         ) : (
           <label>
             Member{' '}
-            <select value={beam.id} onChange={(e) => ui.set({ selectedId: e.target.value })}>
+            <select data-testid="design-member" value={beam.id} onChange={(e) => ui.set({ selectedId: e.target.value })}>
               {beams.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.label} · {b.role}
