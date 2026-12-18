@@ -72,6 +72,7 @@ export interface Anchorage {
 }
 
 export interface NodeResult {
+  screening?: import("../engine/types").MemberInput;
   id: string;
   label: string;
   kind: 'beam' | 'wall' | 'post';
@@ -531,6 +532,9 @@ export function solveLoadPath(p: Project, tables: SectionTable, cv: CodeValues, 
       const downLoads = items.filter((i) => !i.uplift).map(toEngine);
       try {
         n.design = runMember({ length: L / 1000, supports: sups, section: e.section, compressionEdgeBraced: e.braced ?? true, wetOrExterior: false, includeSelfWeight: false, loads: downLoads, settings }, cv);
+        // Replace only this beam’s distributed weight. Preserve reactions from every member above.
+        n.screening = { length: L / 1000, supports: sups, section: e.section, compressionEdgeBraced: e.braced ?? true, wetOrExterior: false, settings, includeSelfWeight: e.includeSelfWeight !== false,
+          loads: items.filter(i => !i.uplift && !i.loadIds.includes("sw:" + e.id)).map(toEngine) };
         const checks = [n.design.checks.bending, n.design.checks.shear, ...n.design.checks.bearing, ...n.design.checks.deflectionLiveSnow, ...n.design.checks.deflectionTotal];
         const g = checks.reduce((w, c) => (c.ratio !== null && (w === null || c.ratio > w.ratio!) ? c : w), null as (typeof checks)[number] | null);
         n.ratio = g?.ratio ?? null;

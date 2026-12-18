@@ -3,7 +3,7 @@
 Everything that waits on Baher, in one place. Claude keeps this file current while building.
 Work from the top. Tick an item by telling Claude its ID and your answer; Claude records it and removes it here.
 
-Last updated: 2026-11-29 (after Milestone 4).
+Last updated: 2026-11-29 (updated for M5.1 on 2026-12-18).
 
 ## A. Blank values (results that use them are blocked)
 
@@ -27,10 +27,9 @@ Last updated: 2026-11-29 (after Milestone 4).
 | B7 | `sawnLumber.sizeFactorBendingShear` | KZ by depth, one table for bending and shear | CSA O86 Table 6.4.5 |
 | B8 | `sawnLumber.systemFactorBuiltUp` | **1.0 placeholder** (no credit) | CSA O86 Table 6.4.4 |
 | B9 | `sawnLumber.columnSizeFactor`, `columnStabilityConstant`, `columnSlendernessMax` | KZc = 6.3(dL)^-0.13 ≤ 1.3; 35; Cc ≤ 50 | CSA O86 6.5.6.2 |
-| B10 | `sawnLumber.builtUpColumnFactor` | **0.6 placeholder** for nailed built-up posts | CSA O86 6.5.6.4 |
+| B10 | `sawnLumber.builtUpColumnFactor` | **0.6 placeholder** — built-up post sizing excluded pending verification for nailed built-up posts | CSA O86 6.5.6.4 |
 | B11 | `sawnLumber.bearingFactorKB`, `bearingSizeFactorKZcp` | 1.0 and 1.0 (conservative) | CSA O86 6.5.7 |
 | B12 | `sawnLumber.serviceConditionKS`, `treatmentFactorKT` | 1.0 (dry, untreated) | CSA O86 service condition and treatment tables |
-| B13 | `serviceability.deflectionLiveOrSnow`, `deflectionTotal` | L/360, L/240 | OBC Table 9.4.3.1 / project criteria |
 | B14 | `serviceability.combinations` | 1.0L + 1.0S; 1.0D + 1.0L + 1.0S | Project criteria (your decision 2026-11-23) |
 
 ## C. Claude's assumptions to confirm or change
@@ -49,13 +48,13 @@ Last updated: 2026-11-29 (after Milestone 4).
 | C10 | Member strength checks use downward loads; uplift drives anchorage only ("stress reversal not checked" flag) | DECISIONS 2026-11-29 |
 | C11 | Overhang pieces keep their upward share apart in distribution; interior spans net | DECISIONS 2026-11-29 |
 | C12 | Joists placed from the surface edge at the spacing (first offset 0) for line loads across joists | DECISIONS 2026-11-29 |
+| C13 | Show FAIL first when also blocked. House-wide errors or missing loads block approval of screened members, and assumptions elsewhere prevent PASS. | M5.1 |
 
 ## D. Hand checks to run when you test
 
 | ID | What | Where |
 | --- | --- | --- |
 | D1 | 4.2 m beam worked example | `docs/WORKED_EXAMPLE_M1.md` |
-| D2 | Test A deflection: you got L/380, the app gives 21.63 mm (L/185). Send your w, E, I | Open question from Milestone 1 |
 | D3 | M4-B two-storey path, both tracks | `docs/ACCEPTANCE_TESTS.md`, Milestone 4 |
 | D4 | M4-C anchorage 1.901 kN | same |
 | D5 | Example house in Analyze: spot-check B1, P1 and FT1 | the app |
